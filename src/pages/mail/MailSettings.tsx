@@ -131,7 +131,7 @@ const MailSettings = ({ open, onClose, onChanged }: { open: boolean; onClose: ()
 
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="max-w-2xl w-[calc(100vw-1rem)] max-h-[90vh] overflow-y-auto">
+            <DialogContent className="mail-ui max-w-2xl w-[calc(100vw-1rem)] max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>{form ? (form.id ? "Edit address" : "New address") : "Mail addresses"}</DialogTitle>
                     <DialogDescription>

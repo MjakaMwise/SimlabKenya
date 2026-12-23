@@ -242,3 +242,26 @@
 /* Scrolls, but without a visible scrollbar. */
 .no-scrollbar{scrollbar-width:none;-ms-overflow-style:none}
 .no-scrollbar::-webkit-scrollbar{display:none}
+
+/* ── SIM-Lab Mail: a tool used all day, so motion is crisp and only confirms what you did ── */
+.mail-ui {
+  --mail-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* Buttons: no hover growth (the marketing site's scale-105), a quick press instead. */
+.mail-ui button {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: 150ms;
+  transition-timing-function: var(--mail-ease-out);
+}
+.mail-ui button:hover {
+  --tw-scale-x: 1;
+  --tw-scale-y: 1;
+}
+.mail-ui button:not(:disabled):active {
+  scale: 0.97;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mail-ui button:not(:disabled):active {
+    scale: none;
+  }
+}
