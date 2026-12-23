@@ -80,7 +80,7 @@ const MailSignup = () => {
                         <h2 className="text-lg font-semibold">Request sent</h2>
                         <p className="text-sm text-muted-foreground">
                             An administrator will review your request for <strong className="text-foreground">{done}</strong>.
-                            We'll email <strong className="text-foreground">{email}</strong> when it's approved. Then sign in with that email and your password.
+                            We'll email <strong className="text-foreground">{email}</strong> when it's approved. Then sign in with your new address or that email, and your password.
                         </p>
                         <Button asChild variant="outline" className="w-full"><Link to={loginHref}>Back to sign in</Link></Button>
                     </div>
@@ -112,7 +112,7 @@ const MailSignup = () => {
                         <div className="space-y-2">
                             <Label htmlFor="email">Your personal email</Label>
                             <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="you@gmail.com" />
-                            <p className="text-xs text-muted-foreground">You sign in with this email, and your sign-in codes are sent here.</p>
+                            <p className="text-xs text-muted-foreground">Your sign-in codes are sent here. You can sign in with this email or your new address.</p>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="pw">Password</Label>

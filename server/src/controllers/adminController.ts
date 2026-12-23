@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import pool from '../config/postgres.js';
+import { MAIL_DOMAIN } from '../services/mail.js';
 import { sendOTPEmail, sendTestEmail, verifyEmailTransport, explainEmailError } from '../services/emailService.js';
 import { countAbstractsByStatus } from '../services/abstractService.js';
 import { can } from '../services/permissions.js';
@@ -37,7 +38,14 @@ export const login = async (req: Request, res: Response) => {
   if (!parsed.success) return res.status(400).json({ error: 'Email and password are required' });
 
   const { email, password } = parsed.data;
-  const { rows } = await pool.query('SELECT id, email, password_hash, signup_pending FROM admin_users WHERE email = $1 AND active', [email]);
+  // Sign in with the account's own email, or with the @domain address of a personal mailbox they own.
+  // Codes always go to the account's own email, so they never depend on the Mail app itself.
+  const { rows } = await pool.query(
+    `SELECT id, email, password_hash, signup_pending FROM admin_users
+     WHERE active AND (email = $1 OR id = (SELECT owner_id FROM mailboxes WHERE kind = 'personal' AND local_part || '@' || $2 = $1))
+     ORDER BY (email = $1) DESC LIMIT 1`,
+    [email, MAIL_DOMAIN]
+  );
   const admin = rows[0];
   const ok = verifyPassword(password, admin?.password_hash ?? DUMMY_HASH) && !!admin;
   if (!ok) return res.status(401).json({ error: 'Invalid email or password' });
