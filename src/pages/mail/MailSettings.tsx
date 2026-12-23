@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2, Users, User } from "lucide-react";
+import { Check, Loader2, Pencil, Plus, Trash2, Users, User, UserPlus, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { splitAddresses, useMailApi } from "./mailApi";
 
 interface AdminMailbox { id: string; localPart: string; displayName: string; kind: "personal" | "shared"; ownerId: string | null; forwardTo: string[]; memberIds: string[] }
 interface StaffUser { id: string; name: string; email: string; role: string }
+interface Account { id: string; name: string | null; email: string; pending: boolean; requestedLocalPart: string | null; localPart: string | null; createdAt: string }
 type Form = { id?: string; localPart: string; displayName: string; kind: "personal" | "shared"; ownerId: string; memberIds: string[]; forwardTo: string };
 
 const empty: Form = { localPart: "", displayName: "", kind: "personal", ownerId: "", memberIds: [], forwardTo: "" };
@@ -22,16 +23,21 @@ const MailSettings = ({ open, onClose, onChanged }: { open: boolean; onClose: ()
     const [domain, setDomain] = useState("");
     const [mailboxes, setMailboxes] = useState<AdminMailbox[]>([]);
     const [users, setUsers] = useState<StaffUser[]>([]);
+    const [accounts, setAccounts] = useState<Account[]>([]);
     const [loading, setLoading] = useState(true);
     const [form, setForm] = useState<Form | null>(null);
     const [saving, setSaving] = useState(false);
 
     const load = useCallback(async () => {
         try {
-            const d = await api<{ domain: string; mailboxes: AdminMailbox[]; users: StaffUser[] }>("/admin/mailboxes");
+            const [d, a] = await Promise.all([
+                api<{ domain: string; mailboxes: AdminMailbox[]; users: StaffUser[] }>("/admin/mailboxes"),
+                api<{ accounts: Account[] }>("/admin/accounts"),
+            ]);
             setDomain(d.domain);
             setMailboxes(d.mailboxes);
             setUsers(d.users);
+            setAccounts(a.accounts);
         } catch (e) {
             toast({ title: "Could not load mailboxes", description: (e as Error).message, variant: "destructive" });
         } finally {
@@ -76,6 +82,42 @@ const MailSettings = ({ open, onClose, onChanged }: { open: boolean; onClose: ()
         }
     };
 
+    const decide = async (a: Account, approve: boolean, localPart?: string) => {
+        try {
+            if (approve) {
+                const r = await api<{ address: string }>(`/admin/accounts/${a.id}/approve`, { method: "POST", body: JSON.stringify(localPart ? { localPart } : {}) });
+                toast({ title: `Approved ${r.address}`, description: `${a.email} has been emailed.` });
+            } else {
+                if (!window.confirm(`Reject ${a.name ?? a.email}'s request? They will be emailed.`)) return;
+                await api(`/admin/accounts/${a.id}/reject`, { method: "POST" });
+                toast({ title: "Request rejected" });
+            }
+            await load();
+            onChanged();
+        } catch (e) {
+            toast({ title: "Not done", description: (e as Error).message, variant: "destructive" });
+        }
+    };
+
+    const approveAs = (a: Account) => {
+        const lp = window.prompt(`Approve with which address? (…@${domain})`, a.requestedLocalPart ?? "");
+        if (lp && lp.trim()) decide(a, true, lp.trim().toLowerCase());
+    };
+
+    const removeAccount = async (a: Account) => {
+        if (!window.confirm(`Remove ${a.name ?? a.email}'s account? They can no longer sign in, and mail to ${a.localPart ?? "their address"}@${domain} goes to Unassigned.`)) return;
+        try {
+            await api(`/admin/accounts/${a.id}`, { method: "DELETE" });
+            await load();
+            onChanged();
+        } catch (e) {
+            toast({ title: "Not removed", description: (e as Error).message, variant: "destructive" });
+        }
+    };
+
+    const requests = accounts.filter((a) => a.pending);
+    const mailOnly = accounts.filter((a) => !a.pending);
+
     // Picking an owner suggests the address and name from their account.
     const pickOwner = (id: string) => {
         const u = users.find((x) => x.id === id);
@@ -99,6 +141,24 @@ const MailSettings = ({ open, onClose, onChanged }: { open: boolean; onClose: ()
 
                 {!form && (
                     <>
+                        {!loading && requests.length > 0 && (
+                            <div className="space-y-2">
+                                <h3 className="text-sm font-semibold flex items-center gap-2"><UserPlus className="w-4 h-4" /> Requests for an address ({requests.length})</h3>
+                                <div className="divide-y border rounded-md border-amber-300 bg-amber-50/50">
+                                    {requests.map((a) => (
+                                        <div key={a.id} className="flex flex-wrap items-center gap-2 p-3">
+                                            <div className="flex-1 min-w-[12rem]">
+                                                <p className="font-medium truncate">{a.requestedLocalPart}@{domain}</p>
+                                                <p className="text-xs text-muted-foreground truncate">{a.name} · {a.email} · {new Date(a.createdAt).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</p>
+                                            </div>
+                                            <Button size="sm" onClick={() => decide(a, true)}><Check className="w-4 h-4" /> Approve</Button>
+                                            <Button size="sm" variant="outline" onClick={() => approveAs(a)}>Other address…</Button>
+                                            <Button size="icon" variant="ghost" aria-label="Reject" onClick={() => decide(a, false)}><X className="w-4 h-4 text-destructive" /></Button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                         {loading ? (
                             <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
                         ) : (
@@ -118,6 +178,24 @@ const MailSettings = ({ open, onClose, onChanged }: { open: boolean; onClose: ()
                                         <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => remove(m)}><Trash2 className="w-4 h-4" /></Button>
                                     </div>
                                 ))}
+                            </div>
+                        )}
+                        {!loading && mailOnly.length > 0 && (
+                            <div className="space-y-2">
+                                <h3 className="text-sm font-semibold">Mail-only accounts</h3>
+                                <p className="text-xs text-muted-foreground">People who asked for an address here. They can use Mail but not the admin dashboard; invite them from Staff to give them admin access.</p>
+                                <div className="divide-y border rounded-md">
+                                    {mailOnly.map((a) => (
+                                        <div key={a.id} className="flex items-center gap-3 p-3">
+                                            <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-medium truncate">{a.name ?? a.email}</p>
+                                                <p className="text-xs text-muted-foreground truncate">{a.localPart ? `${a.localPart}@${domain}` : "No address"} · signs in as {a.email}</p>
+                                            </div>
+                                            <Button variant="ghost" size="icon" aria-label="Remove account" onClick={() => removeAccount(a)}><Trash2 className="w-4 h-4" /></Button>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         )}
                         <DialogFooter>

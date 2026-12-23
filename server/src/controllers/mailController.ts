@@ -2,8 +2,11 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import pool from '../config/postgres.js';
 import { resolveUpload } from '../services/fileStorage.js';
+import { hashPassword } from '../services/authService.js';
+import { notifyUsers } from '../services/push.js';
+import { sendMailSignupRequestEmail, sendMailSignupDecisionEmail } from '../services/emailService.js';
 import {
-  MAIL_DOMAIN, LIST_COLUMNS, LOCAL_PART_RE, MailError, accessibleMailboxes, canUseMailbox, deleteMessageFiles, ingest,
+  MAIL_DOMAIN, MAIL_APP_URL, addressAvailable, LIST_COLUMNS, LOCAL_PART_RE, MailError, accessibleMailboxes, canUseMailbox, deleteMessageFiles, ingest,
   isEmail, renderHtml, sendMail, verifyInboundSignature, SendInput,
 } from '../services/mail.js';
 
@@ -45,11 +48,16 @@ export const inbound = async (req: Request, res: Response) => {
 export const listMailboxes = async (req: Request, res: Response) => {
   const mailboxes = await accessibleMailboxes(me(req));
   let unassigned: number | null = null;
+  let requests = 0;
   if (me(req).role === 'admin') {
-    const { rows } = await pool.query(`SELECT COUNT(*) FILTER (WHERE NOT is_read)::int AS n FROM mail_messages WHERE mailbox_id IS NULL AND folder = 'inbox'`);
+    const { rows } = await pool.query(
+      `SELECT (SELECT COUNT(*) FILTER (WHERE NOT is_read) FROM mail_messages WHERE mailbox_id IS NULL AND folder = 'inbox')::int AS n,
+              (SELECT COUNT(*) FROM admin_users WHERE signup_pending)::int AS r`
+    );
     unassigned = rows[0].n;
+    requests = rows[0].r;
   }
-  res.json({ domain: MAIL_DOMAIN, mailboxes, unassigned });
+  res.json({ domain: MAIL_DOMAIN, mailboxes, unassigned, requests });
 };
 
 const listQuery = z.object({
@@ -256,7 +264,7 @@ export const adminListMailboxes = async (_req: Request, res: Response) => {
             COALESCE((SELECT array_agg(user_id) FROM mailbox_members WHERE mailbox_id = m.id), '{}') AS "memberIds"
      FROM mailboxes m ORDER BY m.kind, m.local_part`
   );
-  const { rows: users } = await pool.query(`SELECT id, COALESCE(name, email) AS name, email, role FROM admin_users WHERE active ORDER BY COALESCE(name, email)`);
+  const { rows: users } = await pool.query(`SELECT id, COALESCE(name, email) AS name, email, role FROM admin_users WHERE active AND NOT signup_pending ORDER BY COALESCE(name, email)`);
   res.json({ domain: MAIL_DOMAIN, mailboxes, users });
 };
 
@@ -318,5 +326,112 @@ export const adminDeleteMailbox = async (req: Request, res: Response) => {
   if (!UUID_RE.test(id)) return res.status(404).json({ error: 'Mailbox not found' });
   const { rowCount } = await pool.query(`DELETE FROM mailboxes WHERE id = $1`, [id]);
   if (!rowCount) return res.status(404).json({ error: 'Mailbox not found' });
+  res.json({ ok: true });
+};
+
+// ── Mail sign-up (self service, approved by an administrator) ────────────────
+
+const signupSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your name').max(120),
+  localPart: z.string().trim().toLowerCase().min(3, 'The address needs at least 3 characters').regex(LOCAL_PART_RE, 'Use letters, numbers, dots, dashes or underscores'),
+  email: z.string().trim().email('Enter a valid personal email').toLowerCase(),
+  password: z.string().min(10, 'Password must be at least 10 characters').max(200),
+});
+
+// GET /api/mail/signup/check?localPart= — is the address free to request?
+export const signupCheck = async (req: Request, res: Response) => {
+  const lp = String(req.query.localPart ?? '').trim().toLowerCase();
+  res.json({ domain: MAIL_DOMAIN, available: lp.length >= 3 && (await addressAvailable(lp)) });
+};
+
+// POST /api/mail/signup — public. Creates a pending Mail-only account and tells the administrators.
+export const signup = async (req: Request, res: Response) => {
+  const parsed = signupSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.errors[0]?.message ?? 'Invalid request' });
+  const { name, localPart, email, password } = parsed.data;
+  if (email.endsWith(`@${MAIL_DOMAIN}`)) return res.status(400).json({ error: 'Use a personal email you can already read (sign-in codes are sent there)' });
+  if (!(await addressAvailable(localPart))) return res.status(409).json({ error: `${localPart}@${MAIL_DOMAIN} is not available. Try another.` });
+
+  const { rows: [existing] } = await pool.query(`SELECT signup_pending FROM admin_users WHERE email = $1`, [email]);
+  if (existing) {
+    return res.status(409).json({ error: existing.signup_pending ? 'You have already asked for an account with this email. An administrator will review it.' : 'This email already has an account. Sign in instead.' });
+  }
+  await pool.query(
+    `INSERT INTO admin_users (email, name, role, permissions, password_hash, signup_pending, requested_local_part)
+     VALUES ($1,$2,'mail','{}',$3,true,$4)`,
+    [email, name, hashPassword(password), localPart]
+  );
+
+  const { rows: admins } = await pool.query(`SELECT id, email FROM admin_users WHERE role = 'admin' AND active`);
+  const address = `${localPart}@${MAIL_DOMAIN}`;
+  notifyUsers(admins.map((a) => a.id), { title: 'Mail account request', body: `${name} asks for ${address}`, url: `${MAIL_APP_URL}/?settings=1`, tag: 'mail-signup' }).catch(() => {});
+  sendMailSignupRequestEmail({ to: admins.map((a) => a.email), name, email, address, reviewUrl: `${MAIL_APP_URL}/?settings=1` })
+    .catch((e) => console.error('[mail signup] admin email failed:', (e as Error).message));
+  res.status(201).json({ address });
+};
+
+// GET /api/mail/admin/accounts — pending requests and approved Mail-only accounts
+export const adminListAccounts = async (_req: Request, res: Response) => {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.name, u.email, u.signup_pending AS pending, u.requested_local_part AS "requestedLocalPart", u.created_at AS "createdAt", u.active,
+            (SELECT local_part FROM mailboxes m WHERE m.owner_id = u.id AND m.kind = 'personal' ORDER BY m.created_at LIMIT 1) AS "localPart"
+     FROM admin_users u WHERE u.role = 'mail' ORDER BY u.signup_pending DESC, u.created_at DESC`
+  );
+  res.json({ domain: MAIL_DOMAIN, accounts: rows });
+};
+
+const loadMailAccount = async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!UUID_RE.test(id)) { res.status(404).json({ error: 'Account not found' }); return null; }
+  const { rows: [u] } = await pool.query(`SELECT id, name, email, signup_pending, requested_local_part FROM admin_users WHERE id = $1 AND role = 'mail'`, [id]);
+  if (!u) { res.status(404).json({ error: 'Account not found' }); return null; }
+  return u;
+};
+
+// POST /api/mail/admin/accounts/:id/approve  { localPart? } — the administrator may change the address
+export const adminApproveAccount = async (req: Request, res: Response) => {
+  const u = await loadMailAccount(req, res);
+  if (!u) return;
+  if (!u.signup_pending) return res.status(400).json({ error: 'Already approved' });
+  const localPart = String(req.body?.localPart ?? u.requested_local_part ?? '').trim().toLowerCase();
+  if (!(await addressAvailable(localPart, { allowReserved: true, ignoreUserId: u.id }))) {
+    return res.status(409).json({ error: `${localPart}@${MAIL_DOMAIN} is not available` });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`INSERT INTO mailboxes (local_part, display_name, kind, owner_id) VALUES ($1,$2,'personal',$3)`, [localPart, u.name ?? localPart, u.id]);
+    await client.query(`UPDATE admin_users SET signup_pending = false, requested_local_part = NULL, updated_at = now() WHERE id = $1`, [u.id]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    if ((e as { code?: string }).code === '23505') return res.status(409).json({ error: `${localPart}@${MAIL_DOMAIN} is not available` });
+    throw e;
+  } finally {
+    client.release();
+  }
+  const address = `${localPart}@${MAIL_DOMAIN}`;
+  sendMailSignupDecisionEmail({ to: u.email, name: u.name ?? '', approved: true, address, appUrl: MAIL_APP_URL })
+    .catch((e) => console.error('[mail signup] approval email failed:', (e as Error).message));
+  res.json({ address });
+};
+
+// POST /api/mail/admin/accounts/:id/reject — deletes the pending request
+export const adminRejectAccount = async (req: Request, res: Response) => {
+  const u = await loadMailAccount(req, res);
+  if (!u) return;
+  if (!u.signup_pending) return res.status(400).json({ error: 'This account is already approved; remove it instead' });
+  await pool.query(`DELETE FROM admin_users WHERE id = $1`, [u.id]);
+  sendMailSignupDecisionEmail({ to: u.email, name: u.name ?? '', approved: false, appUrl: MAIL_APP_URL })
+    .catch((e) => console.error('[mail signup] rejection email failed:', (e as Error).message));
+  res.json({ ok: true });
+};
+
+// DELETE /api/mail/admin/accounts/:id — removes an approved Mail-only account; its mail moves to Unassigned
+export const adminRemoveAccount = async (req: Request, res: Response) => {
+  const u = await loadMailAccount(req, res);
+  if (!u) return;
+  await pool.query(`DELETE FROM mailboxes WHERE owner_id = $1 AND kind = 'personal'`, [u.id]);
+  await pool.query(`DELETE FROM admin_users WHERE id = $1`, [u.id]);
   res.json({ ok: true });
 };

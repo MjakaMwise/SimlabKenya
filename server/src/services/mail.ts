@@ -15,12 +15,35 @@ export const MAIL_APP_URL = (process.env.MAIL_APP_URL || `https://mail.${MAIL_DO
 export const MAX_RECIPIENTS = 50; // Resend's per-email limit
 export const MAX_SEND_BYTES = 20 * 1024 * 1024;
 
-export type MailUser = { id: string; role: 'admin' | 'staff' };
+export type MailUser = { id: string; role: 'admin' | 'staff' | 'mail' };
 export type Addr = { address: string; name?: string };
 
 const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 export const isEmail = (v: string) => v.length <= 254 && EMAIL_RE.test(v);
 export const LOCAL_PART_RE = /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/;
+
+// Addresses people cannot claim for themselves at sign-up (administrators can still create them).
+const RESERVED_LOCAL_PARTS = new Set([
+  'abuse', 'accounts', 'admin', 'administrator', 'billing', 'careers', 'ceo', 'contact', 'director', 'finance', 'hello', 'help',
+  'hostmaster', 'hr', 'info', 'jobs', 'mail', 'mailer-daemon', 'marketing', 'media', 'no-reply', 'noreply', 'notifications', 'office',
+  'postmaster', 'press', 'root', 'sales', 'security', 'simlab', 'simlabkenya', 'staff', 'support', 'team', 'verify', 'webmaster',
+]);
+
+/** Is this local part free: no mailbox, no pending sign-up and no open invitation holding it? */
+export const addressAvailable = async (
+  localPart: string,
+  opts: { allowReserved?: boolean; ignoreInviteEmail?: string; ignoreUserId?: string } = {}
+): Promise<boolean> => {
+  if (!LOCAL_PART_RE.test(localPart)) return false;
+  if (!opts.allowReserved && RESERVED_LOCAL_PARTS.has(localPart)) return false;
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM mailboxes WHERE local_part = $1
+     UNION ALL SELECT 1 FROM admin_users WHERE signup_pending AND requested_local_part = $1 AND id IS DISTINCT FROM $2::uuid
+     UNION ALL SELECT 1 FROM admin_invites WHERE accepted_at IS NULL AND expires_at > now() AND mail_local_part = $1 AND email IS DISTINCT FROM $3`,
+    [localPart, opts.ignoreUserId ?? null, opts.ignoreInviteEmail ?? null]
+  );
+  return !rowCount;
+};
 
 // ── Access ────────────────────────────────────────────────────────────────────
 // Personal mailboxes: the owner only (administrators included: they cannot read someone else's personal mail).

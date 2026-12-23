@@ -261,6 +261,29 @@ const STATEMENTS = [
      inline      BOOLEAN NOT NULL DEFAULT false
    )`,
   `CREATE INDEX IF NOT EXISTS mail_attachments_message_idx ON mail_attachments (message_id)`,
+  // Accounts: 'mail' = Mail app only (self sign-up, approved by an administrator). Staff join by invitation.
+  `DO $$ BEGIN
+     IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_users_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%mail%') THEN
+       ALTER TABLE admin_users DROP CONSTRAINT admin_users_role_check;
+       ALTER TABLE admin_users ADD CONSTRAINT admin_users_role_check CHECK (role IN ('admin', 'staff', 'mail'));
+     END IF;
+   END $$`,
+  `ALTER TABLE admin_users
+     ADD COLUMN IF NOT EXISTS signup_pending       BOOLEAN NOT NULL DEFAULT false,
+     ADD COLUMN IF NOT EXISTS requested_local_part TEXT`,
+  `CREATE TABLE IF NOT EXISTS admin_invites (
+     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     email           TEXT NOT NULL CHECK (email = lower(email)),
+     name            TEXT NOT NULL,
+     permissions     TEXT[] NOT NULL DEFAULT '{}',
+     mail_local_part TEXT,
+     token_hash      TEXT NOT NULL UNIQUE,
+     invited_by      UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+     expires_at      TIMESTAMPTZ NOT NULL,
+     accepted_at     TIMESTAMPTZ
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS admin_invites_open_email ON admin_invites (email) WHERE accepted_at IS NULL`,
 ];
 
 // Team chat became a delegated area: staff who could use it before keep it, once. Later removals stick.

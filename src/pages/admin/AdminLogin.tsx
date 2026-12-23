@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Loader2, Mail, Lock, AlertCircle } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import logo from "@/assets/logo.jpeg";
+import { isMailHost } from "@/lib/host";
 
 const AdminLogin = () => {
     const [email, setEmail] = useState("");
@@ -25,6 +26,9 @@ const AdminLogin = () => {
     // Where to go after signing in: a same-site path only (the Mail app passes "/" or "/mail").
     const nextParam = searchParams.get("next");
     const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/admin";
+    // Signing in for the Mail app: its own title, and a way to ask for an account.
+    const mailMode = isMailHost || next.startsWith("/mail");
+    const signupHref = isMailHost ? "/signup" : "/mail/signup";
 
     useEffect(() => {
         if (!authLoading && user && isAdmin && isMfaVerified) {
@@ -72,10 +76,10 @@ const AdminLogin = () => {
                             className="w-16 h-16 rounded-full mx-auto mb-4 border-4 border-white/20"
                         />
                         <h1 className="text-2xl font-heading font-bold text-white">
-                            Admin Panel
+                            {mailMode ? "SIM-Lab Mail" : "Admin Panel"}
                         </h1>
                         <p className="text-primary-foreground/80 text-sm mt-1">
-                            SIM-Lab Kenya Administration
+                            {mailMode ? "Sign in to your SIM-Lab email" : "SIM-Lab Kenya Administration"}
                         </p>
                     </div>
 
@@ -113,7 +117,7 @@ const AdminLogin = () => {
                                             type="email"
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
-                                            placeholder="admin@simlabkenya.com"
+                                            placeholder={mailMode ? "Your personal email" : "admin@simlabkenya.com"}
                                             className="pl-10"
                                             required
                                         />
@@ -157,12 +161,18 @@ const AdminLogin = () => {
 
                     {/* Footer */}
                     {!shouldShowOtp && (
-                        <div className="px-6 pb-6 text-center">
+                        <div className="px-6 pb-6 text-center space-y-3">
+                            {mailMode && (
+                                <p className="text-sm">
+                                    No account yet?{" "}
+                                    <Link to={signupHref} className="text-primary font-medium">Ask for a SIM-Lab email address</Link>
+                                </p>
+                            )}
                             <a
-                                href="/"
-                                className="text-sm text-muted-foreground hover:text-primary"
+                                href={isMailHost ? `${window.location.protocol}//${window.location.host.replace(/^mail\./, "")}/` : "/"}
+                                className="block text-sm text-muted-foreground hover:text-primary"
                             >
-                                â† Back to Website
+                                ← Back to Website
                             </a>
                         </div>
                     )}

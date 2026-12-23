@@ -113,7 +113,7 @@ declare global {
         id: string;
         email: string;
         name: string | null;
-        role: 'admin' | 'staff';
+        role: 'admin' | 'staff' | 'mail';
         permissions: string[];
       };
       /** Set by requireSchool: the signed-in school administrator. */

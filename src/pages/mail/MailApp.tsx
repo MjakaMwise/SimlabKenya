@@ -71,6 +71,7 @@ const MailApp = () => {
     const [domain, setDomain] = useState("");
     const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
     const [unassigned, setUnassigned] = useState<number | null>(null);
+    const [requests, setRequests] = useState(0);
     const [messages, setMessages] = useState<ListItem[]>([]);
     const [more, setMore] = useState(false);
     const [listLoading, setListLoading] = useState(true);
@@ -81,7 +82,7 @@ const MailApp = () => {
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [search, setSearch] = useState(query);
     const [draft, setDraft] = useState<ComposeDraft | null>(null);
-    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(() => params.get("settings") === "1");
     const [navOpen, setNavOpen] = useState(false);
     const pagesLoaded = useRef(1);
 
@@ -94,10 +95,11 @@ const MailApp = () => {
     }, [setParams]);
 
     const loadMailboxes = useCallback(async () => {
-        const d = await api<{ domain: string; mailboxes: Mailbox[]; unassigned: number | null }>("/mailboxes");
+        const d = await api<{ domain: string; mailboxes: Mailbox[]; unassigned: number | null; requests?: number }>("/mailboxes");
         setDomain(d.domain);
         setMailboxes(d.mailboxes);
         setUnassigned(d.unassigned);
+        setRequests(d.requests ?? 0);
     }, [api]);
 
     const listPath = useCallback((before?: string) => {
@@ -340,13 +342,13 @@ const MailApp = () => {
                 </div>
             </nav>
             <div className="border-t p-3 space-y-0.5 shrink-0">
-                {isFullAdmin && navButton(false, () => setSettingsOpen(true), <Settings className="w-4 h-4" />, "Addresses")}
-                <a
+                {isFullAdmin && navButton(false, () => setSettingsOpen(true), <Settings className="w-4 h-4" />, "Addresses", requests, requests ? `${requests} waiting for approval` : undefined)}
+                {user?.role !== "mail" && <a
                     href={isMailHost ? `${window.location.protocol}//${window.location.host.replace(/^mail\./, "")}/admin` : "/admin"}
                     className="w-full flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
                 >
                     <LayoutDashboard className="w-4 h-4" /> Admin dashboard
-                </a>
+                </a>}
                 {navButton(false, leave, <LogOut className="w-4 h-4" />, "Sign out", null, user?.email)}
             </div>
         </div>
@@ -552,7 +554,7 @@ const MailApp = () => {
             <main className={`${selected ? "flex" : "hidden md:flex"} flex-col flex-1 min-w-0`}>{reader}</main>
 
             <MailCompose draft={draft} mailboxes={mailboxes} onClose={() => setDraft(null)} onSent={onSent} />
-            {isFullAdmin && <MailSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} onChanged={() => { loadMailboxes(); loadList(true); }} />}
+            {isFullAdmin && <MailSettings open={settingsOpen} onClose={() => { setSettingsOpen(false); update({ settings: null }); }} onChanged={() => { loadMailboxes(); loadList(true); }} />}
         </div>
     );
 };

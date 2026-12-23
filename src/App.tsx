@@ -48,6 +48,8 @@ import AdminTeam from "./pages/admin/AdminTeam";
 
 // Mail app: its own host (mail.simlabkenya.co.ke), also at /mail on the main site
 import MailGate from "./pages/mail/MailGate";
+import MailSignup from "./pages/mail/MailSignup";
+import AcceptInvite from "./pages/admin/AcceptInvite";
 import { isMailHost } from "@/lib/host";
 
 const queryClient = new QueryClient();
@@ -64,6 +66,7 @@ const App = () => (
             {isMailHost ? (
               <Routes>
                 <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/signup" element={<MailSignup />} />
                 <Route path="*" element={<MailGate />} />
               </Routes>
             ) : (
@@ -209,6 +212,8 @@ const App = () => (
               />
 
               <Route path="/mail" element={<MailGate />} />
+              <Route path="/mail/signup" element={<MailSignup />} />
+              <Route path="/admin/invite" element={<AcceptInvite />} />
 
               {/* 404 */}
               <Route path="*" element={<NotFound />} />
