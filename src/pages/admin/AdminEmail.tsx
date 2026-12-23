@@ -143,7 +143,7 @@ const AdminEmail = () => {
         <AdminLayout>
             <div className="space-y-6">
                 <div>
-                    <h1 className="text-2xl font-heading font-bold text-gray-900">Email</h1>
+                    <h1 className="text-2xl font-heading font-bold text-gray-900">Bulk email</h1>
                     <p className="text-muted-foreground">Send to one person or many. Everyone gets their own copy.</p>
                 </div>
 

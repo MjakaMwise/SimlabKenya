@@ -15,7 +15,7 @@ interface MailOptions {
   text?: string;
 }
 
-const getClient = (): Resend => {
+export const getClient = (): Resend => {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new ResendError('Missing email configuration: RESEND_API_KEY is required', undefined, 'ENOKEY');
   return new Resend(key);

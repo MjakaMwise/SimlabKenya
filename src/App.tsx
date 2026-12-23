@@ -46,6 +46,10 @@ import AdminWhatsAppSetup from "./pages/admin/AdminWhatsAppSetup";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminTeam from "./pages/admin/AdminTeam";
 
+// Mail app: its own host (mail.simlabkenya.co.ke), also at /mail on the main site
+import MailGate from "./pages/mail/MailGate";
+import { isMailHost } from "@/lib/host";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -57,6 +61,12 @@ const App = () => (
           <Toaster />
           <Sonner />
           <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            {isMailHost ? (
+              <Routes>
+                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="*" element={<MailGate />} />
+              </Routes>
+            ) : (
             <Routes>
               {/* Public Routes */}
               <Route element={<SiteLayout />}>
@@ -198,9 +208,12 @@ const App = () => (
                 }
               />
 
+              <Route path="/mail" element={<MailGate />} />
+
               {/* 404 */}
               <Route path="*" element={<NotFound />} />
             </Routes>
+            )}
           </BrowserRouter>
         </TooltipProvider>
       </CartProvider>

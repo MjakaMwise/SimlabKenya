@@ -22,15 +22,18 @@ const AdminLogin = () => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const shouldShowOtp = awaitingOtp && !isMfaVerified;
+    // Where to go after signing in: a same-site path only (the Mail app passes "/" or "/mail").
+    const nextParam = searchParams.get("next");
+    const next = nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/admin";
 
     useEffect(() => {
         if (!authLoading && user && isAdmin && isMfaVerified) {
-            navigate("/admin");
+            navigate(next);
         }
         if (searchParams.get("error") === "unauthorized") {
             setError("You don't have admin access. Please contact support.");
         }
-    }, [user, isAdmin, isMfaVerified, authLoading, navigate, searchParams]);
+    }, [user, isAdmin, isMfaVerified, authLoading, navigate, searchParams, next]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -85,7 +88,7 @@ const AdminLogin = () => {
                                     onVerify={verifyOtp}
                                     onResend={resendOtp}
                                     onCancel={cancelOtp}
-                                    onSuccess={() => navigate("/admin")}
+                                    onSuccess={() => navigate(next)}
                                 />
                             </>
                         ) : (

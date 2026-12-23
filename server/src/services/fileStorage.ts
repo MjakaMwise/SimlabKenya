@@ -5,7 +5,7 @@ import path from 'path';
 // Uploads live on the VPS: a Docker volume in production, ./uploads when running locally.
 export const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || 'uploads');
 
-export type UploadFolder = 'abstracts' | 'shop';
+export type UploadFolder = 'abstracts' | 'shop' | 'mail';
 
 export const folderPath = (folder: UploadFolder): string => path.join(UPLOAD_DIR, folder);
 
