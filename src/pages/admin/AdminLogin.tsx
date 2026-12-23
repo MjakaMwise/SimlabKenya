@@ -117,7 +117,7 @@ const AdminLogin = () => {
                                             type="email"
                                             value={email}
                                             onChange={(e) => setEmail(e.target.value)}
-                                            placeholder={mailMode ? "Your personal email" : "admin@simlabkenya.com"}
+                                            placeholder={mailMode ? "you@simlabkenya.co.ke or your personal email" : "admin@simlabkenya.com"}
                                             className="pl-10"
                                             required
                                         />

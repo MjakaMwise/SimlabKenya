@@ -143,6 +143,12 @@ const MailApp = () => {
     const refresh = useCallback(async () => {
         await Promise.all([loadMailboxes().catch(() => {}), pagesLoaded.current === 1 ? loadList(true) : Promise.resolve()]);
     }, [loadMailboxes, loadList]);
+    // The Refresh button spins while it works, so a click visibly did something.
+    const [refreshing, setRefreshing] = useState(false);
+    const refreshNow = async () => {
+        setRefreshing(true);
+        try { await refresh(); } finally { setRefreshing(false); }
+    };
 
     useEffect(() => { loadMailboxes().catch((e) => setError((e as Error).message)); }, [loadMailboxes]);
     useEffect(() => { loadList(); }, [loadList]);
@@ -227,11 +233,15 @@ const MailApp = () => {
 
     // From the list a star covers the whole conversation; inside it, one message.
     const toggleStar = async (item: { id: string; starred: boolean }, thread = false) => {
+        // Fill the star at once; put it back if the server says no.
+        const set = (starred: boolean) => {
+            setMessages((l) => l.map((m) => (m.id === item.id ? { ...m, starred } : m)));
+            setThread((t) => t && t.map((m) => (m.id === item.id ? { ...m, starred } : m)));
+        };
+        set(!item.starred);
         try {
             await patch(item.id, { starred: !item.starred, thread });
-            setMessages((l) => l.map((m) => (m.id === item.id ? { ...m, starred: !item.starred } : m)));
-            setThread((t) => t && t.map((m) => (m.id === item.id ? { ...m, starred: !item.starred } : m)));
-        } catch (e) { fail(e); }
+        } catch (e) { set(item.starred); fail(e); }
     };
 
     const assignTo = async (mailboxId: string) => {
@@ -324,6 +334,12 @@ const MailApp = () => {
                 <Button className="w-full" onClick={() => { setDraft({}); setNavOpen(false); }} disabled={mailboxes.length === 0}>
                     <PenSquare className="w-4 h-4" /> Compose
                 </Button>
+                {mailboxes.length === 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                        You need an address to send from.{" "}
+                        {isFullAdmin ? <button className="text-primary font-medium" onClick={() => { setSettingsOpen(true); setNavOpen(false); }}>Add one in Addresses</button> : "Ask an administrator for one."}
+                    </p>
+                )}
             </div>
             <nav className="flex-1 overflow-y-auto px-3 pb-3 space-y-4">
                 <div className="space-y-0.5">
@@ -365,7 +381,7 @@ const MailApp = () => {
                     <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search mail" className="pl-9" />
                 </form>
-                <Button variant="ghost" size="icon" aria-label="Refresh" onClick={() => refresh()}><RefreshCw className="w-4 h-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label="Refresh" onClick={refreshNow} disabled={refreshing}><RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} /></Button>
             </div>
             <div className="flex items-center justify-between px-4 py-2 text-xs text-muted-foreground border-b shrink-0">
                 <span className="truncate">{query ? `Results for “${query}”` : listTitle}</span>
@@ -373,7 +389,7 @@ const MailApp = () => {
                 {!query && folder === "trash" && messages.length > 0 && <button className="text-destructive" onClick={emptyTrash}>Empty trash</button>}
             </div>
             <div className="flex-1 overflow-y-auto">
-                {listLoading && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>}
+                {listLoading && <div className="flex justify-center py-12 animate-in fade-in fill-mode-both delay-300 duration-200"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>}
                 {!listLoading && error && (
                     <div className="flex flex-col items-center gap-3 py-12 px-4 text-center">
                         <AlertCircle className="w-8 h-8 text-destructive" />
@@ -412,7 +428,7 @@ const MailApp = () => {
                                     <button
                                         aria-label={m.starred ? "Unstar" : "Star"}
                                         onClick={(e) => { e.stopPropagation(); toggleStar(m, true); }}
-                                        className={`shrink-0 ${m.starred ? "text-amber-500" : "text-gray-300 opacity-0 group-hover:opacity-100 focus:opacity-100"}`}
+                                        className={`shrink-0 ${m.starred ? "text-amber-500" : "text-gray-300 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}`}
                                     >
                                         <Star className="w-4 h-4" fill={m.starred ? "currentColor" : "none"} />
                                     </button>
@@ -460,7 +476,7 @@ const MailApp = () => {
                 )}
             </div>
             <div className="flex-1 overflow-y-auto">
-                {threadLoading && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>}
+                {threadLoading && <div className="flex justify-center py-16 animate-in fade-in fill-mode-both delay-300 duration-200"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>}
                 {!threadLoading && !thread && (
                     <div className="hidden md:flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
                         <Mail className="w-10 h-10" />
@@ -556,10 +572,10 @@ const MailApp = () => {
     );
 
     return (
-        <div className="h-[100dvh] flex bg-white text-gray-900">
+        <div className="mail-ui h-[100dvh] flex bg-white text-gray-900">
             <aside className="hidden lg:block w-64 border-r bg-white shrink-0">{sidebar}</aside>
             <Sheet open={navOpen} onOpenChange={setNavOpen}>
-                <SheetContent side="left" className="p-0 w-72">
+                <SheetContent side="left" className="mail-ui p-0 w-72 [animation-timing-function:cubic-bezier(0.32,0.72,0,1)] data-[state=open]:duration-300 data-[state=closed]:duration-200">
                     <SheetTitle className="sr-only">Mail navigation</SheetTitle>
                     {sidebar}
                 </SheetContent>

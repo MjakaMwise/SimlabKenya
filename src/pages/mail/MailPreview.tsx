@@ -75,7 +75,7 @@ const MailPreview = ({ items, index, onIndex }: Props) => {
 
     return (
         <Dialog open={!!current} onOpenChange={(o) => !o && onIndex(null)}>
-            <DialogContent className="max-w-5xl w-[calc(100vw-1rem)] h-[92vh] flex flex-col gap-3 p-3 sm:p-4">
+            <DialogContent className="mail-ui max-w-5xl w-[calc(100vw-1rem)] h-[92vh] flex flex-col gap-3 p-3 sm:p-4">
                 <DialogHeader className="flex-row items-center gap-2 space-y-0 pr-8 text-left">
                     <div className="flex-1 min-w-0">
                         <DialogTitle className="truncate text-base">{current?.filename}</DialogTitle>

@@ -100,7 +100,7 @@ const MailCompose = ({ draft, mailboxes, onClose, onSent }: Props) => {
 
     return (
         <Dialog open={!!draft} onOpenChange={(o) => !o && close()}>
-            <DialogContent className="max-w-3xl w-[calc(100vw-1rem)] max-h-[95vh] flex flex-col gap-3 p-4 sm:p-6" onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); }}>
+            <DialogContent className="mail-ui max-w-3xl w-[calc(100vw-1rem)] max-h-[95vh] flex flex-col gap-3 p-4 sm:p-6" onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); }}>
                 <DialogHeader>
                     <DialogTitle>{draft?.replyTo ? "Reply" : draft?.forwardOf ? "Forward" : "New message"}</DialogTitle>
                     <DialogDescription className="sr-only">Write an email</DialogDescription>

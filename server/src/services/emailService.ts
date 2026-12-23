@@ -532,7 +532,7 @@ export const sendMailSignupDecisionEmail = (d: { to: string; name: string; appro
       ? layout(
           'Your mail address is ready',
           p(`Hello ${esc(d.name)},`) +
-            p(`Your address <strong>${esc(d.address)}</strong> has been approved. Sign in with this email (${esc(d.to)}) and the password you chose.`) +
+            p(`Your address <strong>${esc(d.address)}</strong> has been approved. Sign in with ${esc(d.address)} or ${esc(d.to)}, and the password you chose. Sign-in codes are sent to ${esc(d.to)}.`) +
             `<div style="margin-top:8px;">${button(d.appUrl, 'Open SIM-Lab Mail')}</div>`
         )
       : layout(
