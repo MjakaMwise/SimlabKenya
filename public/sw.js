@@ -23,6 +23,8 @@ self.addEventListener('notificationclick', (event) => {
   const url = new URL((event.notification.data && event.notification.data.url) || '/admin/team', self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (wins) => {
+      // Mail notifications open the Mail app on its own host: always a new window there.
+      if (new URL(url).origin !== self.location.origin) return self.clients.openWindow(url);
       for (const w of wins) {
         if (new URL(w.url).origin === self.location.origin && 'focus' in w) {
           await w.focus();

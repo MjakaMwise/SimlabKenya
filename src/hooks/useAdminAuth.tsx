@@ -8,7 +8,7 @@ interface AdminUser {
     email: string;
     name?: string | null;
     /** Sessions from before staff accounts existed have no role; they belong to administrators. */
-    role?: "admin" | "staff";
+    role?: "admin" | "staff" | "mail";
     permissions?: string[];
 }
 

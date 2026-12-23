@@ -37,10 +37,12 @@ export const login = async (req: Request, res: Response) => {
   if (!parsed.success) return res.status(400).json({ error: 'Email and password are required' });
 
   const { email, password } = parsed.data;
-  const { rows } = await pool.query('SELECT id, email, password_hash FROM admin_users WHERE email = $1 AND active', [email]);
+  const { rows } = await pool.query('SELECT id, email, password_hash, signup_pending FROM admin_users WHERE email = $1 AND active', [email]);
   const admin = rows[0];
   const ok = verifyPassword(password, admin?.password_hash ?? DUMMY_HASH) && !!admin;
   if (!ok) return res.status(401).json({ error: 'Invalid email or password' });
+  // Only told after the right password, so it doesn't reveal which addresses have asked for an account.
+  if (admin.signup_pending) return res.status(403).json({ error: 'Your account is waiting for an administrator to approve it. You will get an email when it is ready.' });
 
   try {
     await issueOtp(admin);
@@ -48,7 +50,7 @@ export const login = async (req: Request, res: Response) => {
     console.error('[OTP] send error:', err);
     return res.status(500).json({ error: 'Failed to send verification code' });
   }
-  res.json({ success: true, pendingToken: signToken(admin, 'pending'), email: admin.email });
+  res.json({ success: true, pendingToken: signToken({ id: admin.id, email: admin.email }, 'pending'), email: admin.email });
 };
 
 // POST /api/admin/resend-otp — pending token required

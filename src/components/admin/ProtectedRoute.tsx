@@ -24,6 +24,9 @@ const ProtectedRoute = ({ children, area, adminOnly }: ProtectedRouteProps) => {
                 navigate("/admin/login?error=unauthorized");
             } else if (!isMfaVerified) {
                 navigate("/admin/login?mfa=required");
+            } else if (user.role === "mail") {
+                // Mail-only accounts (self sign-up) have no admin access.
+                navigate("/mail", { replace: true });
             } else if (!allowed) {
                 navigate("/admin/settings", { replace: true });
             }
@@ -41,7 +44,7 @@ const ProtectedRoute = ({ children, area, adminOnly }: ProtectedRouteProps) => {
         );
     }
 
-    if (!user || !isAdmin || !isMfaVerified || !allowed) {
+    if (!user || !isAdmin || !isMfaVerified || !allowed || user.role === "mail") {
         return null;
     }
 

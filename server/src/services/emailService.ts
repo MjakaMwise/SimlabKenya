@@ -442,7 +442,7 @@ export const sendOTPEmail = async (email: string, otp: string): Promise<void> =>
   const transporter = createTransporter();
   const html = layout(
     'Your sign-in code',
-    p('Use this code to finish signing in to the SIM-Lab Kenya admin panel. It expires in 10 minutes.') +
+    p('Use this code to finish signing in to SIM-Lab Kenya. It expires in 10 minutes.') +
       `<p style="margin:24px 0;font-size:32px;font-weight:600;letter-spacing:8px;font-family:'Courier New',monospace;color:#111111;">${esc(otp)}</p>` +
       p(`<span style="font-size:13px;color:#666666;">Requested for ${esc(email)}. If this wasn't you, ignore this email. Never share this code with anyone.</span>`)
   );
@@ -451,7 +451,7 @@ export const sendOTPEmail = async (email: string, otp: string): Promise<void> =>
     transporter.sendMail({
       from: `"SIM-Lab Kenya" <${FROM_ADDRESS}>`,
       to: email,
-      subject: 'Your SIM-Lab Kenya Admin 2FA Code',
+      subject: 'Your SIM-Lab Kenya sign-in code',
       html,
     }),
     EMAIL_TIMEOUT_MS
@@ -493,3 +493,50 @@ export const sendTestEmail = async (to: string): Promise<string> => {
   );
   return info.messageId;
 };
+
+// ── Accounts: staff invitations and Mail sign-up ──────────────────────────────
+
+const sendSimple = (to: string | string[], subject: string, html: string) =>
+  withTimeout(createTransporter().sendMail({ from: `"SIM-Lab Kenya" <${FROM_ADDRESS}>`, to, subject, html }), EMAIL_TIMEOUT_MS);
+
+export const sendStaffInviteEmail = (d: { to: string; name: string; invitedBy: string; link: string; mailAddress: string | null; days: number }) =>
+  sendSimple(
+    d.to,
+    'You are invited to the SIM-Lab Kenya admin',
+    layout(
+      'You are invited',
+      p(`Hello ${esc(d.name)},`) +
+        p(`${esc(d.invitedBy)} has invited you to the SIM-Lab Kenya admin panel${d.mailAddress ? ` and set up your email address <strong>${esc(d.mailAddress)}</strong>` : ''}. Choose a password to get started.`) +
+        `<div style="margin:8px 0 20px;">${button(d.link, 'Accept invitation')}</div>` +
+        p(`<span style="font-size:13px;color:#666666;">The link works once and expires in ${d.days} days. If you weren't expecting this, ignore this email.</span>`)
+    )
+  );
+
+export const sendMailSignupRequestEmail = (d: { to: string[]; name: string; email: string; address: string; reviewUrl: string }) =>
+  sendSimple(
+    d.to,
+    `Mail account request: ${d.address}`,
+    layout(
+      'New mail account request',
+      rows([['Name', esc(d.name)], ['Address', esc(d.address)], ['Contact email', esc(d.email)]]) +
+        `<div style="margin-top:20px;">${button(d.reviewUrl, 'Review in SIM-Lab Mail')}</div>`,
+      { footer: 'Automated account notification' }
+    )
+  );
+
+export const sendMailSignupDecisionEmail = (d: { to: string; name: string; approved: boolean; address?: string; appUrl: string }) =>
+  sendSimple(
+    d.to,
+    d.approved ? `Your SIM-Lab mail address ${d.address} is ready` : 'Your SIM-Lab mail account request',
+    d.approved
+      ? layout(
+          'Your mail address is ready',
+          p(`Hello ${esc(d.name)},`) +
+            p(`Your address <strong>${esc(d.address)}</strong> has been approved. Sign in with this email (${esc(d.to)}) and the password you chose.`) +
+            `<div style="margin-top:8px;">${button(d.appUrl, 'Open SIM-Lab Mail')}</div>`
+        )
+      : layout(
+          'Mail account request',
+          p(`Hello ${esc(d.name)},`) + p('Your request for a SIM-Lab Kenya mail address was not approved. If you think this is a mistake, contact the SIM-Lab team.')
+        )
+  );

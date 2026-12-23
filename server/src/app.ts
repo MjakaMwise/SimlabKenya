@@ -15,6 +15,7 @@ const allowedOrigins = [
   'http://localhost:5173',
   'https://simlabkenya.co.ke',
   'https://simlabkenya.co.ke/admin',
+  'https://mail.simlabkenya.co.ke',
   ...(process.env.ALLOWED_ORIGINS?.split(',').map((o) => o.trim()) ?? []),
   process.env.ADMIN_DASHBOARD_URL,
 ].filter(Boolean) as string[];

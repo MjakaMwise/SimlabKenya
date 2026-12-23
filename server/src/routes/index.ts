@@ -9,6 +9,7 @@ import settingsRoutes from './settings.js';
 import chatRoutes from './chat.js';
 import emailRoutes from './email.js';
 import whatsappRoutes from './whatsapp.js';
+import mailRoutes from './mail.js';
 
 const router = Router();
 
@@ -22,6 +23,7 @@ router.use('/settings', settingsRoutes);
 router.use('/chat', chatRoutes);
 router.use('/email', emailRoutes);
 router.use('/whatsapp', whatsappRoutes);
+router.use('/mail', mailRoutes);
 
 // Health check
 router.get('/health', (_req, res) => {

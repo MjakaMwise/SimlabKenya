@@ -109,6 +109,23 @@ docker compose exec -T api tar -C /data -xzf - < backups/uploads-XXXX.tar.gz
 
 Copy `backups/` off the server regularly (e.g. `rsync` to another machine).
 
+## 5b. Mail app (mail.simlabkenya.co.ke)
+
+Staff read and send mail for `@simlabkenya.co.ke` at `https://mail.simlabkenya.co.ke`, signing in with their admin account.
+Receiving: Cloudflare Email Routing → Email Worker (`mail-worker/`) → `POST /api/mail/inbound`. Sending: Resend.
+
+1. `.env`: set `MAIL_INBOUND_SECRET` (`openssl rand -hex 32`), then `docker compose up -d --build`.
+2. DNS (Cloudflare): `mail` → A record to this server, proxied. (It used to be a Resend tracking CNAME; remove that
+   domain/tracking in Resend first.)
+3. Host Caddy (`/etc/caddy/sites/simlabkenya.co.ke.caddy`): add `mail.simlabkenya.co.ke` to the site's address list and
+   `systemctl reload caddy`.
+4. Deploy the Worker and switch Email Routing to it: see `mail-worker/README.md`.
+5. In the Mail app, an administrator opens **Addresses** and creates each person's address and the shared ones
+   (info@, marketing@), choosing who may use each.
+
+Mail sent to an address nobody has lands in **Unassigned** (administrators only). Personal mailboxes are visible only
+to their owner. Attachments are stored in the uploads volume under `mail/`, so the existing backups include them.
+
 ## 6. Troubleshooting
 
 | Symptom | Check |

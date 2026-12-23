@@ -200,6 +200,90 @@ const STATEMENTS = [
    ON CONFLICT (id) DO NOTHING`,
   `INSERT INTO site_settings (key, value) VALUES ('wa_bot_enabled', 'true'::jsonb) ON CONFLICT (key) DO NOTHING`,
   `INSERT INTO site_settings (key, value) VALUES ('wa_bot_hours', '{"enabled":false,"start":"08:00","end":"17:00","days":[1,2,3,4,5]}'::jsonb) ON CONFLICT (key) DO NOTHING`,
+  // Mail app (mail.simlabkenya.co.ke). A mailbox is one address on the domain: personal (one owner) or shared
+  // (info@, marketing@) with delegated members. Incoming mail arrives from the Cloudflare Email Worker.
+  `CREATE TABLE IF NOT EXISTS mailboxes (
+     id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     local_part   TEXT NOT NULL UNIQUE CHECK (local_part ~ '^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$'),
+     display_name TEXT NOT NULL,
+     kind         TEXT NOT NULL CHECK (kind IN ('personal','shared')),
+     owner_id     UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+     forward_to   TEXT[] NOT NULL DEFAULT '{}',
+     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE TABLE IF NOT EXISTS mailbox_members (
+     mailbox_id UUID NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE,
+     user_id    UUID NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+     PRIMARY KEY (mailbox_id, user_id)
+   )`,
+  // mailbox_id NULL = sent to an address nobody has (the admins' catch-all).
+  `CREATE TABLE IF NOT EXISTS mail_messages (
+     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     mailbox_id      UUID REFERENCES mailboxes(id) ON DELETE SET NULL,
+     delivered_to    TEXT NOT NULL,
+     folder          TEXT NOT NULL DEFAULT 'inbox' CHECK (folder IN ('inbox','sent','archive','trash')),
+     direction       TEXT NOT NULL CHECK (direction IN ('in','out')),
+     thread_id       UUID NOT NULL,
+     message_id      TEXT,
+     in_reply_to     TEXT,
+     refs            TEXT[] NOT NULL DEFAULT '{}',
+     from_addr       TEXT NOT NULL,
+     from_name       TEXT,
+     reply_to        TEXT,
+     to_addrs        JSONB NOT NULL DEFAULT '[]'::jsonb,
+     cc_addrs        JSONB NOT NULL DEFAULT '[]'::jsonb,
+     bcc_addrs       JSONB NOT NULL DEFAULT '[]'::jsonb,
+     subject         TEXT NOT NULL DEFAULT '',
+     text_body       TEXT,
+     html_body       TEXT,
+     snippet         TEXT NOT NULL DEFAULT '',
+     is_read         BOOLEAN NOT NULL DEFAULT false,
+     starred         BOOLEAN NOT NULL DEFAULT false,
+     has_attachments BOOLEAN NOT NULL DEFAULT false,
+     sent_by         UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+     resend_id       TEXT,
+     date            TIMESTAMPTZ NOT NULL DEFAULT now(),
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS mail_messages_list_idx ON mail_messages (mailbox_id, folder, date DESC)`,
+  `CREATE INDEX IF NOT EXISTS mail_messages_thread_idx ON mail_messages (thread_id, date)`,
+  `CREATE INDEX IF NOT EXISTS mail_messages_msgid_idx ON mail_messages (message_id)`,
+  // The Worker may retry a delivery; the same message to the same address is stored once.
+  `CREATE UNIQUE INDEX IF NOT EXISTS mail_messages_inbound_uniq ON mail_messages (delivered_to, message_id) WHERE direction = 'in' AND message_id IS NOT NULL`,
+  `CREATE TABLE IF NOT EXISTS mail_attachments (
+     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     message_id  UUID NOT NULL REFERENCES mail_messages(id) ON DELETE CASCADE,
+     filename    TEXT NOT NULL,
+     mime_type   TEXT NOT NULL,
+     size        INTEGER NOT NULL,
+     stored_name TEXT NOT NULL,
+     content_id  TEXT,
+     inline      BOOLEAN NOT NULL DEFAULT false
+   )`,
+  `CREATE INDEX IF NOT EXISTS mail_attachments_message_idx ON mail_attachments (message_id)`,
+  // Accounts: 'mail' = Mail app only (self sign-up, approved by an administrator). Staff join by invitation.
+  `DO $$ BEGIN
+     IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_users_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%mail%') THEN
+       ALTER TABLE admin_users DROP CONSTRAINT admin_users_role_check;
+       ALTER TABLE admin_users ADD CONSTRAINT admin_users_role_check CHECK (role IN ('admin', 'staff', 'mail'));
+     END IF;
+   END $$`,
+  `ALTER TABLE admin_users
+     ADD COLUMN IF NOT EXISTS signup_pending       BOOLEAN NOT NULL DEFAULT false,
+     ADD COLUMN IF NOT EXISTS requested_local_part TEXT`,
+  `CREATE TABLE IF NOT EXISTS admin_invites (
+     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     email           TEXT NOT NULL CHECK (email = lower(email)),
+     name            TEXT NOT NULL,
+     permissions     TEXT[] NOT NULL DEFAULT '{}',
+     mail_local_part TEXT,
+     token_hash      TEXT NOT NULL UNIQUE,
+     invited_by      UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+     expires_at      TIMESTAMPTZ NOT NULL,
+     accepted_at     TIMESTAMPTZ
+   )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS admin_invites_open_email ON admin_invites (email) WHERE accepted_at IS NULL`,
 ];
 
 // Team chat became a delegated area: staff who could use it before keep it, once. Later removals stick.

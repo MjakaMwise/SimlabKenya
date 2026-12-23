@@ -1,0 +1,13 @@
+# Cloudflare Email Worker: receives every message for @simlabkenya.co.ke (Email Routing catch-all)
+# and hands it to the SIM-Lab API, which stores it for the Mail app.
+# Deploy: see README.md in this folder.
+name = "simlab-mail-inbound"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+[vars]
+API_URL = "https://simlabkenya.co.ke/api/mail/inbound"
+
+# Secrets (set with `npx wrangler secret put <NAME>`, never committed):
+#   MAIL_INBOUND_SECRET  same value as MAIL_INBOUND_SECRET in the server's .env
+#   FALLBACK_FORWARD     optional, comma-separated verified addresses that get the message if the API is down

@@ -13,12 +13,12 @@ const bearer = (req: Request): string | null => {
 // fresh on every request, so a change of delegation takes effect immediately.
 const loadAccount = async (user: { id: string; email: string; iat: number }): Promise<Express.Request['user'] | null> => {
   const { rows } = await pool.query(
-    `SELECT name, role, permissions, active, floor(extract(epoch FROM sessions_valid_after))::bigint AS valid_after
+    `SELECT name, role, permissions, active, signup_pending, floor(extract(epoch FROM sessions_valid_after))::bigint AS valid_after
      FROM admin_users WHERE id = $1`,
     [user.id]
   );
   const r = rows[0];
-  if (!r || !r.active || user.iat < r.valid_after) return null;
+  if (!r || !r.active || r.signup_pending || user.iat < r.valid_after) return null;
   return { id: user.id, email: user.email, name: r.name, role: r.role, permissions: r.permissions };
 };
 
@@ -28,9 +28,15 @@ const authenticate = (purpose: TokenPurpose) => async (req: Request, res: Respon
   const user = verifyToken(token, purpose);
   const account = user && (await loadAccount(user));
   if (!account) return res.status(401).json({ error: 'Invalid or expired token' });
+  // Mail-only accounts (self sign-up) reach the Mail API and their own profile, nothing in the admin.
+  if (account.role === 'mail' && purpose === 'session' && !MAIL_ONLY_PATHS.some((p) => req.originalUrl.startsWith(p))) {
+    return res.status(403).json({ error: 'This account can only use SIM-Lab Mail' });
+  }
   req.user = account;
   next();
 };
+
+const MAIL_ONLY_PATHS = ['/api/mail/', '/api/admin/me', '/api/admin/change-password'];
 
 // Fully signed-in admin (password + emailed code completed).
 export const requireAuth = authenticate('session');
@@ -42,7 +48,7 @@ export const optionalAuth = async (req: Request, _res: Response, next: NextFunct
   const token = bearer(req);
   const user = token && verifyToken(token, 'session');
   const account = user && (await loadAccount(user));
-  if (account) req.user = account;
+  if (account && account.role !== 'mail') req.user = account;
   next();
 };
 

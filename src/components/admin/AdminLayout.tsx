@@ -19,12 +19,15 @@ import {
     School,
     MessageCircle,
     Mail,
+    Inbox,
+    ExternalLink,
 } from "lucide-react";
 import { useAdminAuth, Area } from "@/hooks/useAdminAuth";
 import { Button } from "@/components/ui/button";
 import { useTeamUnread } from "@/hooks/useTeamUnread";
 import { useAdminManifest, useInstallPrompt } from "@/lib/pwa";
 import logo from "@/assets/logo.jpeg";
+import { MAIL_APP_URL } from "@/lib/host";
 
 type NavItem = { label: string; href: string; icon: typeof Users; area?: Area; adminOnly?: boolean };
 const navItems: NavItem[] = [
@@ -35,7 +38,7 @@ const navItems: NavItem[] = [
     { label: "Abstracts", href: "/admin/abstracts", icon: FileText, area: "abstracts" },
     { label: "Ocean Shujaa", href: "/admin/ocean-shujaa", icon: Waves, area: "ocean" },
     { label: "WhatsApp", href: "/admin/whatsapp", icon: MessageCircle, area: "whatsapp" },
-    { label: "Email", href: "/admin/email", icon: Mail, area: "email" },
+    { label: "Bulk email", href: "/admin/email", icon: Mail, area: "email" },
     { label: "Schools", href: "/admin/schools", icon: School, adminOnly: true },
     { label: "Staff", href: "/admin/staff", icon: Users, adminOnly: true },
     { label: "Settings", href: "/admin/settings", icon: Settings },
@@ -197,6 +200,17 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
                             </Link>
                         );
                     })}
+                    {/* The Mail app lives on its own host and opens in a new tab. */}
+                    <a
+                        href={MAIL_APP_URL}
+                        target="_blank"
+                        rel="noopener"
+                        className="flex items-center gap-3 px-4 py-3 rounded-lg font-medium transition-colors text-gray-700 hover:bg-gray-100"
+                    >
+                        <Inbox className="w-5 h-5" />
+                        Mail
+                        <ExternalLink className="w-3.5 h-3.5 ml-auto text-muted-foreground" />
+                    </a>
                 </nav>
 
                 <div className="shrink-0 p-4 border-t bg-gray-50">

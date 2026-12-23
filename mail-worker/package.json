@@ -1,0 +1,14 @@
+{
+  "name": "simlab-mail-inbound",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250901.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.34.0"
+  }
+}
