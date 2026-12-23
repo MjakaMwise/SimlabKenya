@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     AlertCircle, Archive, ArrowLeft, Forward, Inbox, Loader2, LogOut, Mail, MailOpen, Menu, Paperclip, PenSquare, RefreshCw,
     Reply, ReplyAll, RotateCcw, Search, Send, Settings, Star, Trash2, User, Users, HelpCircle, LayoutDashboard, ImageOff,
+    Download, FileText, Image as ImageIcon,
 } from "lucide-react";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,9 @@ import { MAIL_BASE, isMailHost } from "@/lib/host";
 import logo from "@/assets/logo.jpeg";
 import MailCompose, { ComposeDraft } from "./MailCompose";
 import MailSettings from "./MailSettings";
+import MailPreview from "./MailPreview";
 import {
-    Attachment, Folder, ListItem, Mailbox, ThreadMessage, formatAddr, formatSize, fullDate, listDate, useMailApi,
+    Attachment, Folder, ListItem, Mailbox, ThreadMessage, fetchAttachment, formatAddr, formatSize, fullDate, listDate, previewKind, saveBlob, useMailApi,
 } from "./mailApi";
 
 const FOLDERS: { id: Folder; label: string; icon: typeof Inbox }[] = [
@@ -84,6 +86,7 @@ const MailApp = () => {
     const [draft, setDraft] = useState<ComposeDraft | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(() => params.get("settings") === "1");
     const [navOpen, setNavOpen] = useState(false);
+    const [preview, setPreview] = useState<{ items: Attachment[]; index: number } | null>(null);
     const pagesLoaded = useRef(1);
 
     const update = useCallback((next: Record<string, string | null>) => {
@@ -243,16 +246,14 @@ const MailApp = () => {
     };
 
     const download = async (a: Attachment) => {
-        try {
-            const res = await fetch(`/api/mail/attachments/${a.id}`, { headers: { Authorization: `Bearer ${token}` } });
-            if (!res.ok) throw new Error(`Download failed (${res.status})`);
-            const url = URL.createObjectURL(await res.blob());
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = a.filename;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 10000);
-        } catch (e) { fail(e); }
+        try { saveBlob(await fetchAttachment(token, a), a.filename); } catch (e) { fail(e); }
+    };
+
+    // PDFs and pictures open in a preview; other files download.
+    const openFile = (a: Attachment, files: Attachment[]) => {
+        if (!previewKind(a)) return download(a);
+        const items = files.filter((f) => previewKind(f));
+        setPreview({ items, index: items.indexOf(a) });
     };
 
     // ── Reply / forward ──────────────────────────────────────────────────────
@@ -518,11 +519,24 @@ const MailApp = () => {
                                             <div className="px-4 pb-2"><MessageFrame html={t.html} showImages={showImages} /></div>
                                             {files.length > 0 && (
                                                 <div className="flex flex-wrap gap-2 px-4 pb-3">
-                                                    {files.map((a) => (
-                                                        <button key={a.id} onClick={() => download(a)} className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs hover:bg-gray-50">
-                                                            <Paperclip className="w-3.5 h-3.5" /> <span className="max-w-[14rem] truncate">{a.filename}</span> <span className="text-muted-foreground">{formatSize(a.size)}</span>
-                                                        </button>
-                                                    ))}
+                                                    {files.map((a) => {
+                                                        const kind = previewKind(a);
+                                                        const Icon = kind === "image" ? ImageIcon : kind === "pdf" ? FileText : Paperclip;
+                                                        return (
+                                                            <div key={a.id} className="inline-flex items-stretch rounded-md border text-xs overflow-hidden">
+                                                                <button onClick={() => openFile(a, files)} title={kind ? "Preview" : "Download"} className="inline-flex items-center gap-2 px-3 py-2 hover:bg-gray-50">
+                                                                    <Icon className={`w-3.5 h-3.5 ${kind === "pdf" ? "text-red-600" : kind === "image" ? "text-primary" : ""}`} />
+                                                                    <span className="max-w-[14rem] truncate">{a.filename}</span>
+                                                                    <span className="text-muted-foreground">{formatSize(a.size)}</span>
+                                                                </button>
+                                                                {kind && (
+                                                                    <button onClick={() => download(a)} aria-label={`Download ${a.filename}`} title="Download" className="border-l px-2 hover:bg-gray-50 text-muted-foreground">
+                                                                        <Download className="w-3.5 h-3.5" />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    })}
                                                 </div>
                                             )}
                                             <div className="flex flex-wrap gap-2 border-t px-4 py-3">
@@ -553,6 +567,11 @@ const MailApp = () => {
             <section className={`${selected ? "hidden md:flex" : "flex"} flex-col w-full md:w-[22rem] xl:w-[26rem] md:border-r shrink-0`}>{list}</section>
             <main className={`${selected ? "flex" : "hidden md:flex"} flex-col flex-1 min-w-0`}>{reader}</main>
 
+            <MailPreview
+                items={preview?.items ?? []}
+                index={preview?.index ?? null}
+                onIndex={(i) => setPreview((p) => (p && i !== null ? { ...p, index: i } : null))}
+            />
             <MailCompose draft={draft} mailboxes={mailboxes} onClose={() => setDraft(null)} onSent={onSent} />
             {isFullAdmin && <MailSettings open={settingsOpen} onClose={() => { setSettingsOpen(false); update({ settings: null }); }} onChanged={() => { loadMailboxes(); loadList(true); }} />}
         </div>

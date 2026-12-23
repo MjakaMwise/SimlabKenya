@@ -76,3 +76,35 @@ export const listDate = (iso: string) => {
 
 export const fullDate = (iso: string) =>
     new Date(iso).toLocaleString("en-KE", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// ── Attachments ──────────────────────────────────────────────────────────────
+
+export type PreviewKind = "pdf" | "image";
+
+// Raster formats only: SVG can carry script, so it is downloaded instead.
+const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp" };
+
+/** What a file claims to be (type or extension). Used to offer a preview; the bytes are checked before showing it. */
+export const previewKind = (a: Pick<Attachment, "filename" | "mimeType">): PreviewKind | null => {
+    const ext = a.filename.split(".").pop()?.toLowerCase() ?? "";
+    const mime = a.mimeType.toLowerCase();
+    if (mime === "application/pdf" || ext === "pdf") return "pdf";
+    if ((mime.startsWith("image/") && mime !== "image/svg+xml") || ext in IMAGE_TYPES) return ext === "svg" ? null : "image";
+    return null;
+};
+
+/** Fetches an attachment with the session token. */
+export const fetchAttachment = async (token: string | null, a: Attachment): Promise<Blob> => {
+    const res = await fetch(`/api/mail/attachments/${a.id}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`Could not load ${a.filename} (${res.status})`);
+    return res.blob();
+};
+
+export const saveBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
