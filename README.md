@@ -20,6 +20,26 @@ Empowering a new generation of science-minded individuals through hands-on STEM 
 
 ---
 
+## Related repos
+
+This repo is the public website only. The rest of SIM-Lab lives in separate (private) repos:
+
+| Repo | What | Where |
+| --- | --- | --- |
+| `SimlabKenya` | This website | simlabkenya.co.ke |
+| `simlab-api` | API and database for the website, admin and mail; deployment docs and the host Caddy config | `/api/*` on every domain |
+| `simlab-admin` | Staff dashboard | admin.simlabkenya.co.ke |
+| `simlab-mail` | SIM-Lab Mail and the inbound mail Worker | mail.simlabkenya.co.ke |
+| `simlab-virtual-lab` | Virtual Chemistry Lab | virtual-lab.simlabkenya.co.ke |
+
+The website calls the API at `/api/*` (shop, orders, forms, school portal). In development, `npm run dev` proxies
+`/api` to `http://localhost:5000`, so run simlab-api alongside it.
+
+**Deploy:** on the server, `./deploy.sh` (pulls and rebuilds the container on `127.0.0.1:8080`; the host Caddy
+handles HTTPS).
+
+---
+
 ##  Features
 
 - **Modern UI/UX** - Beautiful, responsive design with smooth animations powered by Framer Motion
