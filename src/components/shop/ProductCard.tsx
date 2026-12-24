@@ -1,60 +1,23 @@
 import { useState } from "react";
 import { useCart } from "@/hooks/useCart";
 import { useSite } from "@/site/SiteContext";
-
-// Pictures bundled with the site, used until an admin uploads one for the product
-import wallClockImg from "@/assets/products/wall-clock.jpg";
-import labCoatImg from "@/assets/products/lab-coat.jpg";
-import sweatshirtImg from "@/assets/products/sweatshirt.jpg";
-import cardGameImg from "@/assets/products/element-fusion-game.jpg";
-import calendarImg from "@/assets/products/calendar-2026.png";
-
-const productImageMap: Record<string, string> = {
-  "wall clock": wallClockImg,
-  "clock": wallClockImg,
-  "lab coat": labCoatImg,
-  "labcoat": labCoatImg,
-  "sweatshirt": sweatshirtImg,
-  "hoodie": sweatshirtImg,
-  "sweater": sweatshirtImg,
-  "card game": cardGameImg,
-  "element fusion": cardGameImg,
-  "calendar": calendarImg,
-};
-
-// An uploaded picture always wins over the bundled one
-const getProductImage = (productName: string, uploadedUrl: string): string => {
-  if (uploadedUrl && uploadedUrl !== "/placeholder.svg") return uploadedUrl;
-  const lowerName = productName.toLowerCase();
-  for (const [keyword, imgSrc] of Object.entries(productImageMap)) {
-    if (lowerName.includes(keyword)) return imgSrc;
-  }
-  return uploadedUrl || "/placeholder.svg";
-};
-
-export interface Product {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  category: string;
-  has_sizes: boolean;
-  available_sizes: string[] | null;
-  stock_quantity: number;
-  is_available: boolean;
-  image_url: string;
-}
+import { countOf } from "@/lib/cart";
+import { getProductImage, sizesOf, stockOf, type Product } from "@/lib/shop";
 
 const ProductCard = ({ product }: { product: Product }) => {
   const [size, setSize] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const { addItem } = useCart();
+  const { items, addItem } = useCart();
   const { toast } = useSite();
   const img = getProductImage(product.name, product.image_url);
-  const soldOut = product.stock_quantity <= 0;
+  const sizes = sizesOf(product);
+  const stock = stockOf(product);
+  const soldOut = stock === 0;
+  const inCart = countOf(items, product.id);
+  const free = stock - inCart;
 
   const add = () => {
-    if (product.has_sizes && !size) {
+    if (sizes.length && !size) {
       toast("Choose a size before adding to the cart.");
       return;
     }
@@ -75,9 +38,9 @@ const ProductCard = ({ product }: { product: Product }) => {
         <h3>{product.name}</h3>
         {product.description && <p style={{ color: "var(--dim)", fontSize: ".95rem" }}>{product.description}</p>}
         <div className="price">KES {product.price.toLocaleString()}</div>
-        {product.has_sizes && product.available_sizes && (
+        {sizes.length > 0 && (
           <div className="sizes" role="group" aria-label="Size">
-            {product.available_sizes.map((s) => (
+            {sizes.map((s) => (
               <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}>{s}</button>
             ))}
           </div>
@@ -86,10 +49,13 @@ const ProductCard = ({ product }: { product: Product }) => {
           <div className="qty">
             <button type="button" aria-label="Decrease quantity" onClick={() => setQuantity((q) => Math.max(1, q - 1))}>−</button>
             <span>{quantity}</span>
-            <button type="button" aria-label="Increase quantity" onClick={() => setQuantity((q) => q + 1)}>+</button>
+            <button type="button" aria-label="Increase quantity" disabled={quantity >= free} onClick={() => setQuantity((q) => q + 1)}>+</button>
           </div>
-          <button type="button" className="btn go" disabled={soldOut} onClick={add}>Add to cart</button>
+          <button type="button" className="btn go" disabled={quantity > free} onClick={add}>Add to cart</button>
         </div>
+        {!soldOut && quantity >= free && (
+          <p className="hint" role="status">Only {stock} left{inCart > 0 && (free > 0 ? `, and ${inCart} already in your cart` : ", and all of them are in your cart")}.</p>
+        )}
       </div>
     </article>
   );

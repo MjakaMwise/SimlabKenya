@@ -1,54 +1,52 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-
-export interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  quantity: number;
-  size?: string;
-  image_url: string;
-}
+import { parseCart, totalOf, type CartItem } from "@/lib/cart";
 
 interface CartContextType {
   items: CartItem[];
+  /** Replaces the whole cart, after it was compared with the shop. */
+  setItems: (items: CartItem[]) => void;
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   removeItem: (id: string, size?: string) => void;
   updateQuantity: (id: string, quantity: number, size?: string) => void;
   clearCart: () => void;
   getItemCount: () => number;
   getTotal: () => number;
+  /** True while an order is on its way. Kept here, so leaving the checkout and coming back cannot send it twice. */
+  placing: boolean;
+  setPlacing: (placing: boolean) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = "simlab-cart";
 
+const readCart = () => {
+  try { return parseCart(localStorage.getItem(CART_STORAGE_KEY)); } catch { return []; /* storage is blocked */ }
+};
+
 export const CartProvider = ({ children }: { children: ReactNode }) => {
-  const [items, setItems] = useState<CartItem[]>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    }
-    return [];
-  });
+  const [items, setItems] = useState<CartItem[]>(readCart);
+  const [placing, setPlacing] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    try { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items)); } catch { /* the cart then lasts as long as this page */ }
   }, [items]);
+
+  // Follow changes made in another tab: a cart that was ordered there must not be ordered again here.
+  useEffect(() => {
+    const follow = (e: StorageEvent) => {
+      if (e.key === CART_STORAGE_KEY || e.key === null) setItems(readCart());
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, []);
 
   const addItem = (item: Omit<CartItem, "quantity">, quantity = 1) => {
     setItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (i) => i.id === item.id && i.size === item.size
-      );
-
-      if (existingIndex > -1) {
-        const updated = [...prev];
-        updated[existingIndex].quantity += quantity;
-        return updated;
-      }
-
-      return [...prev, { ...item, quantity }];
+      const same = (i: CartItem) => i.id === item.id && i.size === item.size;
+      return prev.some(same)
+        ? prev.map((i) => (same(i) ? { ...i, quantity: i.quantity + quantity } : i))
+        : [...prev, { ...item, quantity }];
     });
   };
 
@@ -79,20 +77,21 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     return items.reduce((sum, item) => sum + item.quantity, 0);
   };
 
-  const getTotal = () => {
-    return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  };
+  const getTotal = () => totalOf(items);
 
   return (
     <CartContext.Provider
       value={{
         items,
+        setItems,
         addItem,
         removeItem,
         updateQuantity,
         clearCart,
         getItemCount,
         getTotal,
+        placing,
+        setPlacing,
       }}
     >
       {children}
