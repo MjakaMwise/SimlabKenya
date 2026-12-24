@@ -24,6 +24,8 @@ import Shop from "./pages/Shop";
 import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import OrderConfirmation from "./pages/OrderConfirmation";
+import Terms from "./pages/Terms";
+import Privacy from "./pages/Privacy";
 import Abstract from "./pages/Abstract";
 import ShopGate from "./components/shop/ShopGate";
 
@@ -50,12 +52,15 @@ const App = () => (
                 <Route path="/gallery" element={<Gallery />} />
                 <Route path="/faq" element={<FAQ />} />
                 <Route path="/contact" element={<Contact />} />
+                <Route path="/terms" element={<Terms />} />
+                <Route path="/privacy" element={<Privacy />} />
               {/* Abstract submission is always open; the shop pages only work while an admin has switched the shop on */}
               <Route path="/abstract" element={<Abstract />} />
               <Route path="/shop" element={<ShopGate><Shop /></ShopGate>} />
               <Route path="/cart" element={<ShopGate><Cart /></ShopGate>} />
               <Route path="/checkout" element={<ShopGate><Checkout /></ShopGate>} />
-              <Route path="/order-confirmation" element={<ShopGate><OrderConfirmation /></ShopGate>} />
+              {/* open on its own: somebody who ordered can still look up the number when the shop has closed */}
+              <Route path="/order-confirmation" element={<OrderConfirmation />} />
               </Route>
               {/* full-page, one-question-at-a-time registration */}
               <Route path="/oceanshujaaregistration" element={<OceanShujaaRegistration />} />
