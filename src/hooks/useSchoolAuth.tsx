@@ -39,7 +39,7 @@ const request = async (path: string, init: { method?: string; body?: unknown } =
         method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
         headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    });
+    }).catch(() => { throw new Error("We could not reach SIM-Lab. Please check your connection and try again."); });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
     return data;
