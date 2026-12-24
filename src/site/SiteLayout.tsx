@@ -41,7 +41,7 @@ function addFades(main: HTMLElement, foot: HTMLElement | null) {
 
 export default function SiteLayout() {
   const { pathname, hash } = useLocation();
-  const shopEnabled = useShopEnabled();
+  const { enabled: shopEnabled } = useShopEnabled();
   const cartCount = useCart().getItemCount();
   // every page, for the title, the side menu and the footer
   const nav = useMemo<[string, string][]>(() => [
