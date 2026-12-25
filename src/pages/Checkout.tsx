@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { z } from "zod";
 import CartNotice from "@/components/shop/CartNotice";
@@ -7,7 +7,7 @@ import { PageHead } from "@/site/ui";
 import { useSite } from "@/site/SiteContext";
 import { useCart } from "@/hooks/useCart";
 import { useCartCheck } from "@/hooks/useCartCheck";
-import { isOrderUnanswered, noteOrderSent, type ProductState } from "@/lib/cart";
+import { holds, noteOrderSent, unansweredOrder, type ProductState } from "@/lib/cart";
 import { loadProducts } from "@/lib/shop";
 
 const checkoutSchema = z.object({
@@ -29,14 +29,19 @@ const WRONG_DETAILS = "The shop did not accept these details. Please check your 
 const REFUSED = "The shop did not accept your order. Please wait a few minutes and try again.";
 const UNANSWERED =
   "We sent your order but got no answer, so we cannot tell whether it arrived. Please look for our confirmation in your email before you order again, or contact us.";
+const SENT_ELSEWHERE =
+  "An order from this browser has no answer yet. If you sent it in another tab, please look there. Otherwise look for our confirmation in your email before you order again, or contact us.";
+const CART_CHANGED = "Your cart was changed meanwhile, so nothing was ordered. Please look at it again.";
 
 const Checkout = () => {
   const navigate = useNavigate();
-  const { items, getTotal, clearCart, placing, setPlacing } = useCart();
+  const { items, getTotal, removeOrdered, currentItems, placing, setPlacing } = useCart();
   const { changes, check } = useCartCheck();
   const { toast } = useSite();
   const [placed, setPlaced] = useState(false);
-  const [problem, setProblem] = useState(() => (!placing && isOrderUnanswered() ? UNANSWERED : ""));
+  /** The unanswered order that the buyer knows about. */
+  const known = useRef(unansweredOrder());
+  const [problem, setProblem] = useState(() => (!placing && known.current ? UNANSWERED : ""));
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutFormData, string>>>({});
 
   const [formData, setFormData] = useState<CheckoutFormData>({
@@ -63,7 +68,18 @@ const Checkout = () => {
       setProblem(products === null ? CLOSED : NOT_REACHED);
       return;
     }
-    if (check(items, products)) return;
+    if (check(products)) return;
+    // The same cart can be open in another tab, and the order can be on its way there or have just arrived.
+    const other = unansweredOrder();
+    if (other && other !== known.current) {
+      known.current = other;
+      setProblem(SENT_ELSEWHERE);
+      return;
+    }
+    if (!holds(currentItems(), items)) {
+      setProblem(CART_CHANGED);
+      return;
+    }
 
     const orderItems = items.map((item) => ({
       id: item.id,
@@ -75,6 +91,7 @@ const Checkout = () => {
     const deliver = formData.deliveryMethod === "delivery";
 
     noteOrderSent(true);
+    known.current = unansweredOrder();
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -107,7 +124,7 @@ const Checkout = () => {
       const told: ProductState[] = Array.isArray(answer?.items) ? answer.items.filter((t: ProductState | null) => t?.id) : [];
       const list = await loadProducts().catch(() => null);
       const shop = list ? list.map((p) => ({ ...p, ...told.find((t) => t.id === p.id) })) : told;
-      if (check(items, shop, !!list)) return;
+      if (check(shop, !!list)) return;
     }
     setProblem(res.status === 400 ? WRONG_DETAILS : typeof answer?.error === "string" ? answer.error : REFUSED);
   };
@@ -142,7 +159,7 @@ const Checkout = () => {
       const orderNumber = await placeOrder();
       if (orderNumber) {
         setPlaced(true);
-        clearCart();
+        removeOrdered(items);
         // Takes the place of the checkout in the history, so the back button does not lead there again.
         navigate(`/order-confirmation?order=${encodeURIComponent(orderNumber)}`, { replace: true });
       } else if (window.location.pathname !== "/checkout") {

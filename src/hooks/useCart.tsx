@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { parseCart, totalOf, type CartItem } from "@/lib/cart";
+import { createContext, useCallback, useContext, useState, useEffect, useRef, ReactNode } from "react";
+import { parseCart, totalOf, without, type CartItem } from "@/lib/cart";
 
 interface CartContextType {
   items: CartItem[];
@@ -8,7 +8,10 @@ interface CartContextType {
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   removeItem: (id: string, size?: string) => void;
   updateQuantity: (id: string, quantity: number, size?: string) => void;
-  clearCart: () => void;
+  /** Takes what was ordered out of the cart. */
+  removeOrdered: (ordered: CartItem[]) => void;
+  /** The cart as it is now, for work that takes a while: `items` is the cart as it was when that began. */
+  currentItems: () => CartItem[];
   getItemCount: () => number;
   getTotal: () => number;
   /** True while an order is on its way. Kept here, so leaving the checkout and coming back cannot send it twice. */
@@ -27,6 +30,9 @@ const readCart = () => {
 export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<CartItem[]>(readCart);
   const [placing, setPlacing] = useState(false);
+  const latest = useRef(items);
+  latest.current = items;
+  const currentItems = useCallback(() => latest.current, []);
 
   useEffect(() => {
     try { localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items)); } catch { /* the cart then lasts as long as this page */ }
@@ -69,8 +75,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     );
   };
 
-  const clearCart = () => {
-    setItems([]);
+  const removeOrdered = (ordered: CartItem[]) => {
+    setItems((prev) => without(prev, ordered));
   };
 
   const getItemCount = () => {
@@ -87,7 +93,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         addItem,
         removeItem,
         updateQuantity,
-        clearCart,
+        removeOrdered,
+        currentItems,
         getItemCount,
         getTotal,
         placing,

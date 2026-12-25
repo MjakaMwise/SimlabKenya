@@ -104,6 +104,74 @@ describe("placing an order", () => {
     expect(screen.queryByRole("button", { name: "Place order" })).toBeNull();
   });
 
+  /** An order that is answered when the test says so. */
+  const holdOrder = () => {
+    let arrive = (_: Response) => {};
+    shop.onOrder = () => new Promise((done) => { arrive = done; });
+    return (response = answer(201, { order_number: "ORD-20270105-7K2MQ9" })) => act(async () => arrive(response));
+  };
+  const addInShop = async (name: string) => {
+    fireEvent.click(within(document.querySelector(".crumbs") as HTMLElement).getByRole("link", { name: "Shop" }));
+    const card = within((await screen.findByRole("heading", { name })).closest("article")!);
+    if (name === "Lab Coat") fireEvent.click(card.getByRole("button", { name: "M" }));
+    fireEvent.click(card.getByRole("button", { name: "Add to cart" }));
+  };
+
+  it("asks first when the same cart was just ordered in another tab and has no answer yet", async () => {
+    await openCheckout();
+    localStorage.setItem("simlab-order-sent", String(Date.now()));
+    placeOrder();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/another tab/);
+    expect(shop.orders).toHaveLength(0);
+    placeOrder(); // the buyer knows now, and still wants to order
+    await screen.findByText("ORD-20270105-7K2MQ9");
+    expect(shop.orders).toHaveLength(1);
+  });
+
+  it("sends nothing when the order arrived in another tab while this one was still asking the shop", async () => {
+    await openCheckout();
+    placeOrder();
+    saveCart([]);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "simlab-cart" })); });
+    expect(await screen.findByText("Your cart is empty")).toBeInTheDocument();
+    await act(async () => { await new Promise((done) => setTimeout(done, 50)); });
+    expect(shop.orders).toHaveLength(0);
+  });
+
+  it("leaves in the cart what was added while the order was on its way", async () => {
+    const arrive = holdOrder();
+    await openCheckout();
+    placeOrder();
+    await waitFor(() => expect(shop.orders).toHaveLength(1));
+    await addInShop("Lab Coat");
+    await arrive();
+    await screen.findByText("ORD-20270105-7K2MQ9");
+    expect(savedCart()).toMatchObject([{ id: "coat", size: "M", quantity: 1 }]);
+    expect(shop.orders[0].items).toMatchObject([{ id: "game", quantity: 2 }]);
+  });
+
+  it("leaves one more of the same product in the cart, and also after a refused order", async () => {
+    let arrive = holdOrder();
+    await openCheckout();
+    placeOrder();
+    await waitFor(() => expect(shop.orders).toHaveLength(1));
+    await addInShop("Lab Coat");
+    shop.game.price = 600;
+    await arrive(answer(409, { error: "Changed.", code: "price_changed", items: [{ id: "game", price: 600 }] }));
+    await waitFor(() => expect(savedCart()).toMatchObject([{ id: "game", price: 600, quantity: 2 }, { id: "coat" }]));
+
+    arrive = holdOrder();
+    act(() => { window.history.pushState(null, "", "/checkout"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    await screen.findByRole("button", { name: "Place order" });
+    fillIn();
+    placeOrder();
+    await waitFor(() => expect(shop.orders).toHaveLength(2));
+    await addInShop("Card Game");
+    await arrive();
+    await screen.findByText("ORD-20270105-7K2MQ9");
+    expect(savedCart()).toMatchObject([{ id: "game", quantity: 1 }]);
+  });
+
   it("sends an address only with a delivery", async () => {
     await openCheckout();
     fireEvent.click(screen.getByRole("button", { name: /Delivery to my address/ }));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCart } from "@/hooks/useCart";
-import { fitCart, type CartItem, type ProductState } from "@/lib/cart";
+import { fitCart, type ProductState } from "@/lib/cart";
 import { loadProducts, type Product } from "@/lib/shop";
 
 /**
@@ -8,21 +8,19 @@ import { loadProducts, type Product } from "@/lib/shop";
  * corrected; `changes` then holds one sentence per change for the buyer. `products` is null until the shop has answered.
  */
 export const useCartCheck = () => {
-  const { items, setItems } = useCart();
+  const { currentItems, setItems } = useCart();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [changes, setChanges] = useState<string[]>([]);
   const checked = useRef(false);
-  const latest = useRef(items);
-  useEffect(() => { latest.current = items; }, [items]);
 
   /** Returns true when the cart had to be changed. */
-  const check = useCallback((cart: CartItem[], shop: ProductState[], complete = true) => {
-    const fit = fitCart(cart, shop, complete);
+  const check = useCallback((shop: ProductState[], complete = true) => {
+    const fit = fitCart(currentItems(), shop, complete);
     checked.current = true;
     setChanges(fit.changes);
     if (fit.changes.length) setItems(fit.items);
     return fit.changes.length > 0;
-  }, [setItems]);
+  }, [currentItems, setItems]);
 
   useEffect(() => {
     let left = false;
@@ -31,7 +29,7 @@ export const useCartCheck = () => {
         if (left || !list) return;
         setProducts(list);
         // a slow first answer must not undo a newer check
-        if (!checked.current) check(latest.current, list);
+        if (!checked.current) check(list);
       })
       .catch(() => { /* no answer: the cart stays as it is, the checkout asks again before it orders */ });
     return () => { left = true; };

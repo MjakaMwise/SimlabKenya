@@ -43,6 +43,19 @@ export const parseCart = (saved: string | null): CartItem[] => {
 export const countOf = (cart: CartItem[], id: string) =>
   cart.reduce((sum, i) => (i.id === id ? sum + i.quantity : sum), 0);
 
+type Line = Pick<CartItem, "id" | "size" | "quantity">;
+const sameLine = (a: Line, b: Line) => a.id === b.id && a.size === b.size;
+
+/** Whether everything in `lines` is still in the cart. */
+export const holds = (cart: CartItem[], lines: Line[]) =>
+  lines.every((l) => cart.some((i) => sameLine(i, l) && i.quantity >= l.quantity));
+
+/** The cart without `lines`: what was ordered goes, what was added meanwhile stays. */
+export const without = (cart: CartItem[], lines: Line[]): CartItem[] =>
+  cart
+    .map((i) => ({ ...i, quantity: i.quantity - (lines.find((l) => sameLine(i, l))?.quantity ?? 0) }))
+    .filter((i) => i.quantity > 0);
+
 /** Rounded to whole cents, so that 3 x 0.10 is 0.30 and not 0.30000000000000004. */
 export const totalOf = (cart: CartItem[]) =>
   Math.round(cart.reduce((sum, i) => sum + i.price * i.quantity, 0) * 100) / 100;
@@ -121,7 +134,13 @@ export const noteOrderSent = (sent: boolean) => {
   } catch { /* storage is blocked: there is no warning after a reload then */ }
 };
 
-/** True when an order was sent in the last 24 hours and no answer came, for example because the page was reloaded. */
-export const isOrderUnanswered = () => {
-  try { return Date.now() - Number(localStorage.getItem(SENT_KEY)) < 24 * 60 * 60 * 1000; } catch { return false; }
+/**
+ * The note of an order that was sent in the last 24 hours and has no answer, or null. It was sent in another tab that is
+ * still waiting, or the page was closed or reloaded before the answer came. Every order has its own note.
+ */
+export const unansweredOrder = () => {
+  try {
+    const note = localStorage.getItem(SENT_KEY);
+    return Date.now() - Number(note) < 24 * 60 * 60 * 1000 ? note : null;
+  } catch { return null; }
 };
