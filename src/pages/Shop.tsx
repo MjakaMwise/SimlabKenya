@@ -1,18 +1,21 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageHead } from "@/site/ui";
-import ProductCard, { Product } from "@/components/shop/ProductCard";
+import ProductCard from "@/components/shop/ProductCard";
+import ShopUnreachable from "@/components/shop/ShopUnreachable";
+import { loadProducts, type Product } from "@/lib/shop";
 
 const Shop = () => {
   const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
-  useEffect(() => {
-    fetch("/api/products")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((d) => setProducts(d || []))
-      .catch((e) => console.error("Error fetching products:", e))
-      .finally(() => setLoading(false));
+  const load = useCallback(() => {
+    setState("loading");
+    loadProducts()
+      .then((list) => { setProducts(list ?? []); setState("ready"); })
+      .catch((e) => { console.error("Error fetching products:", e); setState("failed"); });
   }, []);
+
+  useEffect(load, [load]);
 
   const categories = [...new Set(products.map((p) => p.category))];
 
@@ -21,8 +24,10 @@ const Shop = () => {
       <PageHead title="SIM-Lab Shop" sub="Educational games, merchandise and science resources." />
       <section className="sec">
         <div className="wrap">
-          {loading ? (
+          {state === "loading" ? (
             <div className="shop-state"><p>Loading products...</p></div>
+          ) : state === "failed" ? (
+            <ShopUnreachable retry={load} />
           ) : categories.length === 0 ? (
             <div className="shop-state"><p>No products are available right now. Please check back soon.</p></div>
           ) : (

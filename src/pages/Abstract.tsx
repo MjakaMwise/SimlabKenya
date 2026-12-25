@@ -42,6 +42,7 @@ const Abstract = () => {
   const [abstractFiles, setAbstractFiles] = useState<File[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionStatus, setSubmissionStatus] = useState<"success" | "error" | null>(null);
+  const [failure, setFailure] = useState("");
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -147,6 +148,7 @@ const Abstract = () => {
 
     setIsSubmitting(true);
     setSubmissionStatus(null);
+    let reason = "Something went wrong. Please check your connection and try again.";
 
     try {
       // Build multipart form — backend stores the files, saves the record, and sends emails
@@ -164,10 +166,9 @@ const Abstract = () => {
       const res = await fetch("/api/abstracts", { method: "POST", body });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        const message = err.details
-          ? `${err.error}: ${err.details}`
-          : err.error || "Submission failed";
-        throw new Error(message);
+        // Below 500 the server says what is wrong with this submission, for example that a file is too large.
+        if (res.status < 500 && typeof err.error === "string") reason = err.error;
+        throw new Error(`Submission failed (${res.status})`);
       }
 
       setSubmissionStatus("success");
@@ -190,9 +191,10 @@ const Abstract = () => {
     } catch (error) {
       console.error("Submission error:", error);
       setSubmissionStatus("error");
+      setFailure(reason);
       toast({
         title: "Submission failed",
-        description: "There was an error submitting your abstract. Please try again.",
+        description: reason,
         variant: "destructive",
       });
     } finally {
@@ -278,7 +280,7 @@ const Abstract = () => {
                 <div className="alert ok" role="status"><div><b>Submission successful!</b>Your abstract has been received. A confirmation email is on its way.</div></div>
               )}
               {submissionStatus === "error" && (
-                <div className="alert bad" role="alert"><div><b>Submission failed</b>Something went wrong. Please check your connection and try again.</div></div>
+                <div className="alert bad" role="alert"><div><b>Submission failed</b>{failure}</div></div>
               )}
               <p className="hint">* All fields are required.</p>
             </form>

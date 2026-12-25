@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import "@/site/site.css";
 import { useSchoolAuth } from "@/hooks/useSchoolAuth";
-import { IMG } from "@/site/data";
+import { IMG, PHONE } from "@/site/data";
 
 type Kind = "individual" | "group" | "school";
 
@@ -117,9 +117,10 @@ const OceanShujaaRegistration = () => {
 
   const steps = kind ? FLOWS[kind] : [];
   const step: Step | undefined = steps[i];
-  // step -1 is the "who are you registering" question
-  const pos = kind ? i + 1 : 0;
-  const total = steps.length + 1 || 4;
+  // "Who are you registering?" is a step of its own, unless the link already answered it
+  const first = preset ? 0 : 1;
+  const pos = kind ? i + first : 0;
+  const total = first + (kind ? steps.length : Math.max(...Object.values(FLOWS).map((f) => f.length)));
   const value = step ? answers[step.id] ?? step.defaultValue ?? "" : "";
   const last = !!kind && i === steps.length - 1;
   const stepKey = kind ? `${kind}-${i}` : "kind";
@@ -170,14 +171,18 @@ const OceanShujaaRegistration = () => {
           notes: all.notes?.trim() || null,
           website: hp,
         }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(res.status === 429 ? data.error : "Please check your answers and try again.");
+      }).catch(() => null);
+      if (!res?.ok) {
+        const data = await res?.json().catch(() => null);
+        throw new Error(
+          res?.status === 429 && data?.error ? data.error
+            : res?.status === 400 ? "Please check your answers and try again."
+            : `Could not send your registration. Please try again or call ${PHONE}.`
+        );
       }
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send your registration. Please try again or call 0702 129 911.");
+      setError((err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -274,6 +279,7 @@ const OceanShujaaRegistration = () => {
               )}
               {step!.type !== "textarea" && !(step!.type === "choice") && <span className="rw-key">press <kbd>Enter ↵</kbd></span>}
             </div>
+            {last && <p className="rw-alt">What we do with these details is in our <Link to="/privacy" target="_blank">privacy policy</Link>.</p>}
           </form>
         )}
       </main>

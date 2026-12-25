@@ -1,71 +1,11 @@
+# The public website's static files. HTTPS, /api/* and the /admin and /mail redirects are handled by the host
+# Caddy (see the simlab-api repo's docs/DEPLOYMENT.md).
+name: simlab-website
+
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-simlab}
-      POSTGRES_USER: ${POSTGRES_USER:-simlab}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./db/init:/docker-entrypoint-initdb.d:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    # No "ports:" on purpose: Postgres is only reachable from other containers.
-
-  api:
-    build:
-      context: .
-      dockerfile: server/Dockerfile
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      NODE_ENV: production
-      PORT: 5000
-      DATABASE_URL: postgres://${POSTGRES_USER:-simlab}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-simlab}
-      UPLOAD_DIR: /data/uploads
-    volumes:
-      - uploads:/data/uploads
-    depends_on:
-      db:
-        condition: service_healthy
-
-  # WhatsApp bridge (Baileys, see ./whatsapp). Off until deploy/whatsapp-setup.sh enables the "whatsapp" profile.
-  # No "ports:" on purpose: only the api container reaches it, over the Docker network.
-  whatsapp:
-    profiles: ["whatsapp"]
-    build: ./whatsapp
-    restart: unless-stopped
-    init: true
-    environment:
-      WA_PORT: 8080
-      WA_AUTH_DIR: /sessions/baileys
-      WA_API_KEY: ${WA_API_KEY:-}
-    volumes:
-      - wa_sessions:/sessions
-
   web:
-    build:
-      context: .
+    build: .
     restart: unless-stopped
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
-      SITE_DOMAIN: ${SITE_DOMAIN:-localhost.invalid}
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - api
-
-volumes:
-  pgdata:
-  uploads:
-  wa_sessions:
-  caddy_data:
-  caddy_config:
+      # Only the host's front proxy reaches it.
+      - "127.0.0.1:${PORT:-8080}:80"

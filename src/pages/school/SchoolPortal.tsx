@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { PageHead } from "@/site/ui";
 import { useSite } from "@/site/SiteContext";
 import { useSchoolAuth } from "@/hooks/useSchoolAuth";
-import { IMG } from "@/site/data";
+import { IMG, PHONE } from "@/site/data";
 
 interface Student {
   id: string;
@@ -163,7 +163,7 @@ const SchoolPortal = () => {
     setStudents((s) => [...created, ...s]);
     setBulkText("");
     setPanel("none");
-    toast(`${created.length} students added.`);
+    toast(created.length === 1 ? "1 student added." : `${created.length} students added.`);
   });
 
   const changePassword = (e: FormEvent<HTMLFormElement>) => {
@@ -283,7 +283,7 @@ const SchoolPortal = () => {
               </div>
             ))}
           </div>
-          <p className="reg-alt">Need help? <Link to="/contact">Contact the SIM-Lab team</Link> or call 0702 129 911.</p>
+          <p className="reg-alt">Need help? <Link to="/contact">Contact the SIM-Lab team</Link> or call {PHONE}.</p>
         </div>
       </section>
     </>

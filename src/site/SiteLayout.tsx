@@ -4,7 +4,7 @@ import { AnimatePresence } from "framer-motion";
 import "./site.css";
 import { Icon } from "./Icon";
 import { RegisterBtn } from "./ui";
-import { MAIN_NAV, ABOUT_SUB, MORE_NAV, IMG, EMAIL, PHONE, TEL, WEB, SOCIAL, wa } from "./data";
+import { MAIN_NAV, ABOUT_SUB, MORE_NAV, LEGAL_NAV, OTHER_TITLES, IMG, EMAIL, PHONE, TEL, WEB, SOCIAL, wa } from "./data";
 import { SiteContext } from "./SiteContext";
 import { ProgramPopup, PopReq } from "./ProgramPopup";
 import LoadingScreen from "./LoadingScreen";
@@ -41,12 +41,13 @@ function addFades(main: HTMLElement, foot: HTMLElement | null) {
 
 export default function SiteLayout() {
   const { pathname, hash } = useLocation();
-  const shopEnabled = useShopEnabled();
+  const { enabled: shopEnabled } = useShopEnabled();
   const cartCount = useCart().getItemCount();
   // every page, for the title, the side menu and the footer
   const nav = useMemo<[string, string][]>(() => [
     ...MAIN_NAV, ...ABOUT_SUB, ...MORE_NAV,
     ...(shopEnabled ? ([["/shop", "Shop"], ["/cart", "Cart"]] as [string, string][]) : []),
+    ...LEGAL_NAV,
   ], [shopEnabled]);
   const [theme, setTheme] = useState<string | undefined>();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -78,7 +79,7 @@ export default function SiteLayout() {
 
   // page title
   useEffect(() => {
-    const item = nav.find((n) => n[0] === pathname);
+    const item = [...nav, ...OTHER_TITLES].find((n) => n[0] === pathname);
     document.title = pathname === "/" || !item ? HOME_TITLE : `${item[1]} | SIM-Lab Kenya`;
   }, [pathname, nav]);
 

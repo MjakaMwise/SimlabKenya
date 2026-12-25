@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-/** Whether the shop is switched on (set by an admin). `null` while loading. */
-export const useShopEnabled = (): boolean | null => {
+/** Whether the shop is switched on (set by an admin). `enabled` is null while loading and when there is no answer. */
+export const useShopEnabled = () => {
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(() => {
+    setFailed(false);
     fetch("/api/settings")
-      .then((r) => (r.ok ? r.json() : { shop_enabled: false }))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`/api/settings answered ${r.status}`))))
       .then((d) => setEnabled(!!d.shop_enabled))
-      .catch(() => setEnabled(false));
+      .catch(() => setFailed(true));
   }, []);
-  return enabled;
+
+  useEffect(load, [load]);
+
+  return { enabled, failed, retry: load };
 };

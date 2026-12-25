@@ -9,8 +9,6 @@ lerna-debug.log*
 
 node_modules
 dist
-!SIMLAB_Virtual_Chemistry_Lab_Project/dist/
-!SIMLAB_Virtual_Chemistry_Lab_Project/dist/**
 dist-ssr
 *.local
 
@@ -27,6 +25,7 @@ dist-ssr
 
 .vercel
 uploads/
+backups/
 .env
 .env.*
 .env*.local

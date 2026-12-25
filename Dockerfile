@@ -6,8 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npx vite build
 
-# ---- serve with Caddy (auto-HTTPS) ----
+# ---- serve the static files (HTTPS is done by the host Caddy) ----
 FROM caddy:2-alpine
-COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /app/dist /srv
-COPY SIMLAB_Virtual_Chemistry_Lab_Project/dist /srv/virtual-lab

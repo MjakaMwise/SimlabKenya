@@ -21,12 +21,14 @@ import n from "@/assets/site/img-n.jpeg";
 
 export const IMG: Record<string, string> = { os, ost, ostl, logo, h1, h2, a1, a2, a3, a4, b, d, e, g, h, k, l, m, n };
 
+/** The phone and WhatsApp number. This is the only place: every page, call button and WhatsApp link uses it. */
 export const PHONE = "0702 129 911";
-export const TEL = "tel:+254702129911";
+const PHONE_INTL = PHONE.replace(/\D/g, "").replace(/^0/, "254");
+export const TEL = `tel:+${PHONE_INTL}`;
 export const EMAIL = "simlabkenya@gmail.com";
 export const WEB = "https://simlabkenya.co.ke/";
 export const wa = (t?: string) =>
-  "https://wa.me/254702129911?text=" + encodeURIComponent(t || "Hello SIM-Lab, I would like to learn more about your programs.");
+  `https://wa.me/${PHONE_INTL}?text=` + encodeURIComponent(t || "Hello SIM-Lab, I would like to learn more about your programs.");
 
 export const SOCIAL = [
   { icon: "fb", label: "Facebook", href: "https://www.facebook.com/A22labs/" },
@@ -55,6 +57,33 @@ export const MORE_NAV: [string, string][] = [
   ["/bench", "The Bench"],
   ["/abstract", "Abstracts"],
 ];
+/** Only linked in the footer and at the checkout. */
+export const LEGAL_NAV: [string, string][] = [
+  ["/terms", "Terms and conditions"],
+  ["/privacy", "Privacy policy"],
+];
+/** Pages without a menu entry: their name in the browser tab. */
+export const OTHER_TITLES: [string, string][] = [
+  ["/checkout", "Checkout"],
+  ["/order-confirmation", "Your order"],
+  ["/school/login", "School portal"],
+  ["/school/portal", "School portal"],
+];
+
+/**
+ * Facts for the terms and the privacy policy that only SIM-Lab can give. Write one or two full sentences. What is still
+ * empty is left out of the page, so visitors never see a gap.
+ */
+export const LEGAL = {
+  /** What a buyer can do when a product is wrong, broken or not wanted any more. */
+  returns: "",
+  /** How long orders, registrations, school accounts and abstracts are kept. */
+  keep: "",
+  /** The company that hosts the server with the database, and in which country. */
+  hosting: "",
+  /** The day SIM-Lab approved these two pages, for example "5 January 2027". */
+  approved: "",
+};
 
 export const PCOL=['#5dade2','#22a06b','#13a8c4','#2f7fd8','#2fa66a','#d9568f','#8a63d2','#f08a24'];
 export const PICO=['flask','globe','atom','waves','leaf','pen','mic','game'];
@@ -72,7 +101,7 @@ export const PROGRAMS: [string, string, string, string[], string, string | null,
 export const GLOSS=[['Phytochemistry','The study of chemical compounds made by plants, such as alkaloids and flavonoids.'],['Green chemistry','Designing chemical processes that use safer materials and make less waste.'],['Nanoparticle','A particle between about 1 and 100 nanometres. A nanometre is one billionth of a metre.'],['Blue economy','Economic activity that uses ocean and coastal resources while keeping marine ecosystems healthy.'],['SDG 4','The UN Sustainable Development Goal on inclusive, equitable, quality education and lifelong learning for all.'],['pH','A scale from 0 to 14 for how acidic or basic a solution is. Each step is a tenfold change in hydrogen ions.']];
 export const FAQ: [string, [string, string][]][] = [
  ['General Questions',[['What age groups do you cater to?','We work with primary schools, junior secondary and senior secondary schools, colleges, science clubs and other educational groups. Every session is customised to the learners\' age and learning level.'],['Where is SIM-Lab located?','SIM-Lab is located within the IOME001 Innovation Hub in Mombasa, Kenya. We also conduct school-based programs at various partner institutions across the region.'],['What should students bring?','Students should come in comfortable clothing. All lab coats, safety equipment, and materials are provided by SIM-Lab. We recommend bringing a notebook and pen for notes.'],['Are meals provided during programs?','For half-day programs, snacks and refreshments are provided. For full-day programs, we provide lunch and refreshments. Please inform us of any dietary restrictions during registration.']]],
- ['Registration & Payment',[['How much does Ocean Shujaa cost?','Fees depend on the group size and the level of the learners. Call 0702 129 911 or email simlabkenya@gmail.com and we will send you the current fees for your school or group.'],['How do I register my child?','You can register by calling 0702 129 911 or by email (simlabkenya@gmail.com). After registration, you\'ll receive payment instructions and program details.'],['What payment methods do you accept?','We accept M-Pesa (primary method for Kenyan payments), bank transfer, and cash payments at our office (by appointment). Payment instructions will be provided upon registration confirmation.'],['Are there group discounts available?','Yes! We offer group discounts for school registrations of 5 or more students. Early bird discounts may also be offered for early registration. Contact us to discuss scholarship applications or group pricing.'],['Is there a refund policy?','Yes. Full refund if canceled 14+ days before program start, 50% refund for 7-13 days notice, and no refund for less than 7 days. Exceptions may be made for emergencies, so contact us to discuss.']]],
+ ['Registration & Payment',[['How much does Ocean Shujaa cost?',`Fees depend on the group size and the level of the learners. Call ${PHONE} or email ${EMAIL} and we will send you the current fees for your school or group.`],['How do I register my child?',`You can register by calling ${PHONE} or by email (${EMAIL}). After registration, you'll receive payment instructions and program details.`],['What payment methods do you accept?','We accept M-Pesa (primary method for Kenyan payments), bank transfer, and cash payments at our office (by appointment). Payment instructions will be provided upon registration confirmation.'],['Are there group discounts available?','Yes! We offer group discounts for school registrations of 5 or more students. Early bird discounts may also be offered for early registration. Contact us to discuss scholarship applications or group pricing.'],['Is there a refund policy?','Yes. Full refund if canceled 14+ days before program start, 50% refund for 7-13 days notice, and no refund for less than 7 days. Exceptions may be made for emergencies, so contact us to discuss.']]],
  ['Programs & Activities',[['What programs do you offer?','We offer hands-on STEM learning, climate action and renewable energy workshops, nanotechnology and green chemistry, blue economy and ocean projects, traditional medicine research, scientific writing training, and multidisciplinary innovation forums.'],['Do you offer school-based programs?','Yes! We partner with schools to deliver STEM programs at their premises or at our facility. This includes regular workshops, holiday programs, teacher training, and science club support.'],['What makes SIM-Lab different from other programs?','SIM-Lab focuses on connecting classroom science to real-world applications through hands-on learning. We provide continuous mentorship beyond programs, focus on community-centered solutions, and offer access to innovation resources through our partnership with IOME001.']]],
  ['Partnership',[['Can schools partner with SIM-Lab?','Absolutely! School partnerships can include regular STEM workshops during term time, holiday program hosting, teacher training sessions, science club support, innovation project mentorship, and joint research initiatives.'],['What are the benefits of partnership?','Partners receive customized STEM programs for students, professional development for teachers, access to innovation resources and mentorship, reduced rates for programs, priority registration for events, long-term educational support, and certificate programs for students.'],['How do I become a partner?','Contact us via WhatsApp, phone, or email to discuss partnership opportunities. We\'ll work with you to create a customized partnership package that meets your institution\'s needs and goals.']]]
 ];

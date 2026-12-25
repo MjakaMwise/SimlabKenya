@@ -3,7 +3,7 @@ import { Icon } from "@/site/Icon";
 import { SectionHead, IconCards, CheckList, RegisterBtn } from "@/site/ui";
 import { Timeline, TLItem } from "@/site/Timeline";
 import { objHtmlC } from "@/site/sci";
-import { IMG, EMAIL, OS_DAYS } from "@/site/data";
+import { IMG, EMAIL, OS_DAYS, PHONE, TEL } from "@/site/data";
 
 const LABS: [string, string, string][] = [
   ["waves", "Environmental", "#2f7fd8"], ["bacteria", "Microbiology", "#d9568f"], ["fish", "Fisheries & marine biology", "#13a8c4"],
@@ -47,7 +47,7 @@ const OceanShujaa = () => {
             <p className="lead2">Explore the wonders of our blue planet. Discover marine life, investigate ocean waters, explore mangrove forests, and uncover how science can protect our oceans and climate.</p>
             <div className="row">
               <RegisterBtn label="Register Now" />
-              <a className="btn lt" href="tel:+254702129911"><Icon name="phone" />0702 129 911</a>
+              <a className="btn lt" href={TEL}><Icon name="phone" />{PHONE}</a>
             </div>
             <div className="os-facts"><span>5 days</span><span>Primary to college</span><span>IOME001 Innovation Hub, Mombasa</span><span>Field + partner laboratories</span></div>
           </div>
@@ -152,11 +152,11 @@ const OceanShujaa = () => {
           <p>Students finish with presentations, reflection and an Ocean Shujaa certificate.</p>
           <div className="row">
             <RegisterBtn label="Register Now" />
-            <a className="btn call" href="tel:+254702129911"><Icon name="phone" />Call 0702 129 911</a>
+            <a className="btn call" href={TEL}><Icon name="phone" />Call {PHONE}</a>
             <a className="btn lt" href={`mailto:${EMAIL}?subject=Ocean%20Shujaa%20Registration`}><Icon name="mail" />Email</a>
           </div>
           <p style={{ margin: "22px auto 0", fontSize: ".95rem" }}>
-            {EMAIL} &middot; 0702 129 911 &middot;{" "}
+            {EMAIL} &middot; {PHONE} &middot;{" "}
             <a href="https://simlabkenya.co.ke/oceanshujaa" target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>simlabkenya.co.ke/oceanshujaa</a>
           </p>
         </div>

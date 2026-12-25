@@ -17,7 +17,7 @@ interface SchoolAuthContextType {
     signIn: (email: string, password: string) => Promise<void>;
     register: (body: Record<string, unknown>) => Promise<void>;
     signOut: () => void;
-    /** fetch against /api/schools with the bearer token; signs out on 401. */
+    /** fetch against /api/schools with the bearer token; signs out when the sign-in has ended. */
     api: <T = unknown>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>;
 }
 
@@ -39,7 +39,7 @@ const request = async (path: string, init: { method?: string; body?: unknown } =
         method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
         headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-    });
+    }).catch(() => { throw new Error("We could not reach SIM-Lab. Please check your connection and try again."); });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
     return data;
@@ -65,7 +65,9 @@ export const SchoolAuthProvider = ({ children }: { children: ReactNode }) => {
             try {
                 return (await request(path, init, token)) as T;
             } catch (e) {
-                if ((e as { status?: number }).status === 401) signOut();
+                // A wrong current password is also a 401. Only when the sign-in itself is refused has it ended.
+                const refused = (err: { status?: number }) => err.status === 401;
+                if (refused(e) && (await request("/me", {}, token).then(() => false, refused))) signOut();
                 throw e;
             }
         },
